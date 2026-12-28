@@ -101,16 +101,33 @@ export const MethodologyModal: React.FC<MethodologyModalProps> = ({ open, onClos
           <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4">
             <div className="flex items-center gap-2 font-semibold text-amber-300 mb-1.5">
               <Info className="h-4 w-4" />
-              3. Origine et limites du jeu de données (2022–2026)
+              3. Distinction entre trajets animés et totaux ADS-B réels (2022–2026)
             </div>
             <p className="text-xs text-slate-300/90">
-              Les trajets présentés compilent un <strong>échantillon représentatif</strong> de
-              déplacements publics documentés (calendriers de tournées mondiales, événements
-              sportifs et culturels majeurs, hubs ADS-B publics connus et déplacements médiatisés de
-              2022 à 2026). De nombreux appareils privés étant affrétés ou masqués via le programme
-              FAA LADD / PIA, les totaux réels annuels de certaines personnalités peuvent être
-              supérieurs à l’échantillon cartographié ici.
+              JetTrace propose deux niveaux de lecture transparents, commutables directement dans le
+              bandeau sous la carte :
             </p>
+            <ul className="mt-2 list-disc pl-5 space-y-1 text-xs text-slate-300/90">
+              <li>
+                <strong>Total annuel ADS-B (mode par défaut) :</strong> reprend les volumes annuels
+                recensés par les observatoires publics (<em>JetSpy</em>, <em>ClimateJets</em>,{' '}
+                <em>MyClimate</em>, <em>Yard</em>, <em>ADS-B Exchange</em>) — par exemple ~98 vols
+                pour le Falcon 7X de Taylor Swift en 2024 ou ~116 vols pour le Boeing 767 de Drake.
+                À noter que les transpondeurs suivent l’appareil (qui peut parfois être prêté ou
+                repositionné à vide) et que certains déplacements affrétés restent masqués (FAA
+                LADD/PIA).
+              </li>
+              <li>
+                <strong>Trajets animés sur la carte :</strong> échantillon documenté des grands
+                déplacements publics (tournées, événements majeurs, hubs réguliers) pour offrir une
+                visualisation lisible sur la carte.
+              </li>
+              <li>
+                <strong>Import CSV / JSON complet :</strong> vous pouvez importer vos propres exports
+                complets (<em>ClimateJets</em>, <em>OpenSky</em>, tableur) pour animer et analyser
+                des centaines de vols exacts.
+              </li>
+            </ul>
           </div>
         </div>
 

@@ -1,12 +1,15 @@
 import React from 'react';
 import { Calendar, Plane, Sparkles, UserPlus, Pencil, Trash2 } from 'lucide-react';
-import type { Celebrity, CelebrityCategory, Flight, YearFilter } from '../types';
+import type { Celebrity, CelebrityCategory, DataMode, Flight, YearFilter } from '../types';
 import { YEARS } from '../data/celebrities';
+import { getAdsbCo2, getAdsbSummary } from '../data/adsbAnnualStats';
 import { formatNumberFR, getFlightCo2 } from '../utils/carbon';
 
 interface SelectorBarProps {
   celebrities: Celebrity[];
   flightsByCelebrity: Record<string, Flight[]>;
+  importedCelebrityIds: Set<string>;
+  dataMode: DataMode;
   selectedCelebrityId: string;
   onSelectCelebrity: (id: string) => void;
   yearFilter: YearFilter;
@@ -30,6 +33,8 @@ const CATEGORIES: (CelebrityCategory | 'Toutes')[] = [
 export const SelectorBar: React.FC<SelectorBarProps> = ({
   celebrities,
   flightsByCelebrity,
+  importedCelebrityIds,
+  dataMode,
   selectedCelebrityId,
   onSelectCelebrity,
   yearFilter,
@@ -127,13 +132,18 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {filteredCelebrities.map((celeb) => {
             const isSelected = celeb.id === selectedCelebrityId;
+            const isImported = importedCelebrityIds.has(celeb.id);
             const celebFlights = (flightsByCelebrity[celeb.id] ?? []).filter((f) =>
               yearFilter === 'all' ? true : f.year === yearFilter
             );
-            const totalCo2 = celebFlights.reduce(
-              (acc, f) => acc + getFlightCo2(f, includeNonCo2),
-              0
-            );
+            const adsb =
+              dataMode === 'adsb' && !celeb.isCustom && !isImported
+                ? getAdsbSummary(celeb.id, yearFilter)
+                : null;
+            const displayFlightsCount = adsb ? adsb.flights : celebFlights.length;
+            const totalCo2 = adsb
+              ? getAdsbCo2(adsb, includeNonCo2)
+              : celebFlights.reduce((acc, f) => acc + getFlightCo2(f, includeNonCo2), 0);
 
             return (
               <div
@@ -172,6 +182,11 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
                         {celeb.isCustom && (
                           <span className="shrink-0 rounded bg-sky-500/20 px-1 py-0.2 text-[9px] font-semibold text-sky-300 border border-sky-500/30">
                             Perso
+                          </span>
+                        )}
+                        {isImported && !celeb.isCustom && (
+                          <span className="shrink-0 rounded bg-emerald-500/20 px-1 py-0.2 text-[9px] font-semibold text-emerald-300 border border-emerald-500/30">
+                            CSV
                           </span>
                         )}
                       </div>
@@ -213,7 +228,7 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
                 <div className="mt-2.5 flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px]">
                   <span className="inline-flex items-center gap-1 text-slate-400 font-mono-num">
                     <Plane className="h-2.5 w-2.5" />
-                    {celebFlights.length} vols
+                    {adsb ? `~${displayFlightsCount}` : displayFlightsCount} vols
                   </span>
                   <span className="font-mono-num font-semibold text-amber-300">
                     {formatNumberFR(totalCo2, 0)} t

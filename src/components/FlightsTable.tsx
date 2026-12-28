@@ -3,11 +3,12 @@ import {
   Search,
   ArrowUpDown,
   Download,
+  Upload,
   AlertTriangle,
   MapPin,
   ArrowRight,
 } from 'lucide-react';
-import type { Celebrity, Flight, YearFilter } from '../types';
+import type { AdsbYearSummary, Celebrity, Flight, YearFilter } from '../types';
 import {
   formatDateFR,
   formatDuration,
@@ -21,9 +22,12 @@ interface FlightsTableProps {
   flights: Flight[];
   yearFilter: YearFilter;
   includeNonCo2: boolean;
+  adsbSummary: AdsbYearSummary | null;
+  hasImportedFlights: boolean;
   selectedFlightId: string | null;
   onSelectFlight: (flightId: string | null) => void;
   onScrollToMap: () => void;
+  onOpenImportModal: () => void;
 }
 
 type SortKey = 'date' | 'distanceKm' | 'durationMin' | 'fuelLiters' | 'co2';
@@ -34,9 +38,12 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
   flights,
   yearFilter,
   includeNonCo2,
+  adsbSummary,
+  hasImportedFlights,
   selectedFlightId,
   onSelectFlight,
   onScrollToMap,
+  onOpenImportModal,
 }) => {
   const [query, setQuery] = useState('');
   const [distanceFilter, setDistanceFilter] = useState<DistanceFilter>('all');
@@ -154,16 +161,27 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
               {yearFilter === 'all' ? '2022–2026' : yearFilter})
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Cliquez sur un trajet pour le mettre en évidence sur la carte animée ci-dessus.
+              {adsbSummary && !celebrity.isCustom && !hasImportedFlights
+                ? `${flights.length} trajets majeurs illustrés ci-dessous (sur ~${formatNumberFR(adsbSummary.flights)} vols ADS-B recensés). Cliquez sur un vol pour le mettre en évidence sur la carte.`
+                : 'Cliquez sur un trajet pour le mettre en évidence sur la carte animée ci-dessus.'}
             </p>
           </div>
-          <button
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 self-start sm:self-auto rounded-lg border border-slate-700 bg-slate-800/70 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5 text-sky-400" />
-            Exporter CSV
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              onClick={onOpenImportModal}
+              className="inline-flex items-center gap-2 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 hover:text-white transition cursor-pointer"
+            >
+              <Upload className="h-3.5 w-3.5 text-sky-400" />
+              Importer CSV / JSON
+            </button>
+            <button
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/70 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5 text-sky-400" />
+              Exporter CSV
+            </button>
+          </div>
         </div>
 
         {/* Filter bar */}

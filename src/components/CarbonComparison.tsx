@@ -12,8 +12,9 @@ import {
   Trophy,
   AlertTriangle,
 } from 'lucide-react';
-import type { Celebrity, Flight, YearFilter } from '../types';
+import type { Celebrity, DataMode, Flight, YearFilter } from '../types';
 import { YEARS } from '../data/celebrities';
+import { getAdsbCo2, getAdsbSummary } from '../data/adsbAnnualStats';
 import {
   CARBON_BENCHMARKS,
   formatDuration,
@@ -24,6 +25,8 @@ import {
 interface CarbonComparisonProps {
   celebrities: Celebrity[];
   flightsByCelebrity: Record<string, Flight[]>;
+  importedCelebrityIds: Set<string>;
+  dataMode: DataMode;
   celebrity: Celebrity;
   flights: Flight[];
   yearFilter: YearFilter;
@@ -35,6 +38,8 @@ interface CarbonComparisonProps {
 export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
   celebrities,
   flightsByCelebrity,
+  importedCelebrityIds,
+  dataMode,
   celebrity,
   flights,
   yearFilter,
@@ -42,13 +47,31 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
   onSelectYear,
   onSelectCelebrity,
 }) => {
+  const isImported = importedCelebrityIds.has(celebrity.id);
+  const activeAdsb =
+    dataMode === 'adsb' && !celebrity.isCustom && !isImported
+      ? getAdsbSummary(celebrity.id, yearFilter)
+      : null;
+
   const stats = useMemo(() => {
-    const totalCo2 = flights.reduce((sum, f) => sum + getFlightCo2(f, includeNonCo2), 0);
-    const totalDistance = flights.reduce((sum, f) => sum + f.distanceKm, 0);
-    const totalDurationMin = flights.reduce((sum, f) => sum + f.durationMin, 0);
-    const totalFuelLiters = flights.reduce((sum, f) => sum + f.fuelLiters, 0);
-    const totalFuelCostEur = flights.reduce((sum, f) => sum + f.fuelCostEur, 0);
     const ultraShortCount = flights.filter((f) => f.isUltraShort).length;
+
+    const totalFlightsCount = activeAdsb ? activeAdsb.flights : flights.length;
+    const totalCo2 = activeAdsb
+      ? getAdsbCo2(activeAdsb, includeNonCo2)
+      : flights.reduce((sum, f) => sum + getFlightCo2(f, includeNonCo2), 0);
+    const totalDistance = activeAdsb
+      ? activeAdsb.distanceKm
+      : flights.reduce((sum, f) => sum + f.distanceKm, 0);
+    const totalDurationMin = activeAdsb
+      ? Math.round((activeAdsb.distanceKm / celebrity.aircraft.cruiseSpeedKmh + activeAdsb.flights * 0.34) * 60)
+      : flights.reduce((sum, f) => sum + f.durationMin, 0);
+    const totalFuelLiters = activeAdsb
+      ? activeAdsb.fuelLiters
+      : flights.reduce((sum, f) => sum + f.fuelLiters, 0);
+    const totalFuelCostEur = activeAdsb
+      ? Math.round(activeAdsb.fuelLiters * CARBON_BENCHMARKS.jetFuelEurPerLiter)
+      : flights.reduce((sum, f) => sum + f.fuelCostEur, 0);
 
     const spanYears = yearFilter === 'all' ? 5 : 1;
     const avgAnnualCo2 = totalCo2 / spanYears;
@@ -58,11 +81,12 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
     const frenchLifetimes = frenchTotalYears / CARBON_BENCHMARKS.frenchLifeExpectancyYears;
     const parisRatio = avgAnnualCo2 / CARBON_BENCHMARKS.parisAgreementTonnesPerYear;
     const daysToEqualOneFrenchYear =
-      avgAnnualCo2 > 0 ? Math.max(0.5, (frenchAvg / avgAnnualCo2) * 365) : 365;
+      avgAnnualCo2 > 0 ? Math.max(0.2, (frenchAvg / avgAnnualCo2) * 365) : 365;
 
     return {
+      totalFlightsCount,
       totalCo2,
-      avgPerFlight: flights.length > 0 ? totalCo2 / flights.length : 0,
+      avgPerFlight: totalFlightsCount > 0 ? totalCo2 / totalFlightsCount : 0,
       totalDistance,
       earthLaps: totalDistance / CARBON_BENCHMARKS.earthCircumferenceKm,
       totalDurationMin,
@@ -79,23 +103,38 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
       treesNeeded: Math.round((totalCo2 * 1000) / CARBON_BENCHMARKS.treeKgCo2PerYear),
       tgvTrips: Math.round((totalCo2 * 1000) / CARBON_BENCHMARKS.tgvParisMarseilleKg),
     };
-  }, [flights, includeNonCo2, yearFilter]);
+  }, [activeAdsb, celebrity.aircraft.cruiseSpeedKmh, flights, includeNonCo2, yearFilter]);
 
   // Yearly evolution for the selected celebrity (2022–2026)
   const yearlyData = useMemo(() => {
     const allCelebFlights = flightsByCelebrity[celebrity.id] ?? [];
     const rows = YEARS.map((yr) => {
+      const yrAdsb =
+        dataMode === 'adsb' && !celebrity.isCustom && !isImported
+          ? getAdsbSummary(celebrity.id, yr as YearFilter)
+          : null;
+      if (yrAdsb) {
+        return { year: yr, count: yrAdsb.flights, co2: getAdsbCo2(yrAdsb, includeNonCo2) };
+      }
       const yrFlights = allCelebFlights.filter((f) => f.year === yr);
       const co2 = yrFlights.reduce((acc, f) => acc + getFlightCo2(f, includeNonCo2), 0);
       return { year: yr, count: yrFlights.length, co2 };
     });
     const maxCo2 = Math.max(...rows.map((r) => r.co2), 1);
     return { rows, maxCo2 };
-  }, [celebrity.id, flightsByCelebrity, includeNonCo2]);
+  }, [celebrity.id, celebrity.isCustom, isImported, dataMode, flightsByCelebrity, includeNonCo2]);
 
   // Leaderboard across all stars for the active yearFilter
   const leaderboard = useMemo(() => {
     const rows = celebrities.map((c) => {
+      const cImported = importedCelebrityIds.has(c.id);
+      const cAdsb =
+        dataMode === 'adsb' && !c.isCustom && !cImported
+          ? getAdsbSummary(c.id, yearFilter)
+          : null;
+      if (cAdsb) {
+        return { celebrity: c, co2: getAdsbCo2(cAdsb, includeNonCo2), count: cAdsb.flights };
+      }
       const cFlights = (flightsByCelebrity[c.id] ?? []).filter((f) =>
         yearFilter === 'all' ? true : f.year === yearFilter
       );
@@ -104,7 +143,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
     }).sort((a, b) => b.co2 - a.co2);
     const maxCo2 = Math.max(rows[0]?.co2 ?? 1, 1);
     return { rows, maxCo2 };
-  }, [celebrities, flightsByCelebrity, yearFilter, includeNonCo2]);
+  }, [celebrities, flightsByCelebrity, importedCelebrityIds, dataMode, yearFilter, includeNonCo2]);
 
   const periodLabel = yearFilter === 'all' ? '2022–2026 (5 ans)' : `en ${yearFilter}`;
 
@@ -135,7 +174,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
             <span className="font-mono-num font-semibold text-slate-200">
               {formatNumberFR(stats.avgPerFlight, 1)} t
             </span>{' '}
-            par vol ({flights.length} trajets {periodLabel})
+            par vol ({activeAdsb ? `~${formatNumberFR(stats.totalFlightsCount)} vols ADS-B` : `${stats.totalFlightsCount} trajets`} {periodLabel})
           </p>
         </div>
 
@@ -382,7 +421,9 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
               <span className="text-[11px] text-slate-500">Cliquez une année</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Émissions de CO₂ par année (2022–2026) et nombre de trajets suivis.
+              {activeAdsb
+                ? 'Totaux annuels ADS-B recensés / estimés (2022–2026).'
+                : 'Émissions de CO₂ par année sur les trajets cartographiés (2022–2026).'}
             </p>
           </div>
 
@@ -438,7 +479,8 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
             <span className="text-[11px] text-slate-500">Cliquez une star</span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            Comparaison des {celebrities.length} personnalités suivies (en tonnes de CO₂{includeNonCo2 ? 'éq' : ''}).
+            Comparaison des {celebrities.length} personnalités suivies (en tonnes de CO₂{includeNonCo2 ? 'éq' : ''} —{' '}
+            {dataMode === 'adsb' ? 'totaux ADS-B réels' : 'trajets animés'}).
           </p>
 
           <div className="mt-4 space-y-2">

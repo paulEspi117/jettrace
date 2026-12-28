@@ -61,3 +61,16 @@ export interface Celebrity {
 }
 
 export type YearFilter = 2022 | 2023 | 2024 | 2025 | 2026 | 'all';
+
+export type DataMode = 'adsb' | 'mapped';
+
+export interface AdsbYearSummary {
+  flights: number;
+  co2DirectTonnes: number;
+  distanceKm: number;
+  fuelLiters: number;
+  source: string;
+  confidence: 'published' | 'estimated';
+  note?: string;
+}
+

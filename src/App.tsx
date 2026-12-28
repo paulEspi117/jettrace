@@ -1,39 +1,61 @@
 import { useMemo, useRef, useState } from 'react';
-import { Plane, BookOpen, Flame, Sparkles, Info, UserPlus } from 'lucide-react';
+import { Plane, BookOpen, Flame, Sparkles, Info, UserPlus, Upload } from 'lucide-react';
 import { CELEBRITIES } from './data/celebrities';
+import { getAdsbSummary } from './data/adsbAnnualStats';
 import {
   buildFlightsMap,
   loadCustomCelebrities,
   saveCustomCelebrities,
 } from './data/customCelebrities';
-import type { Celebrity, CelebrityCategory, YearFilter } from './types';
+import {
+  loadImportedFlightsMap,
+  saveImportedFlightsMap,
+} from './utils/importFlights';
+import type { Celebrity, CelebrityCategory, DataMode, RawFlight, YearFilter } from './types';
 import { SelectorBar } from './components/SelectorBar';
 import { FlightMap } from './components/FlightMap';
+import { TransparencyBanner } from './components/TransparencyBanner';
 import { CarbonComparison } from './components/CarbonComparison';
 import { FlightsTable } from './components/FlightsTable';
 import { MethodologyModal } from './components/MethodologyModal';
 import { AddCelebrityModal } from './components/AddCelebrityModal';
+import { ImportFlightsModal } from './components/ImportFlightsModal';
 
 export function App() {
   const [customCelebrities, setCustomCelebrities] = useState<Celebrity[]>(() =>
     loadCustomCelebrities()
   );
+  const [importedFlightsMap, setImportedFlightsMap] = useState<Record<string, RawFlight[]>>(() =>
+    loadImportedFlightsMap()
+  );
   const [selectedCelebrityId, setSelectedCelebrityId] = useState<string>('taylor-swift');
   const [yearFilter, setYearFilter] = useState<YearFilter>(2024);
   const [categoryFilter, setCategoryFilter] = useState<CelebrityCategory | 'Toutes'>('Toutes');
   const [includeNonCo2, setIncludeNonCo2] = useState<boolean>(true);
+  const [dataMode, setDataMode] = useState<DataMode>('adsb');
   const [selectedFlightId, setSelectedFlightId] = useState<string | null>(null);
   const [animationKey, setAnimationKey] = useState<number>(1);
   const [showMethodology, setShowMethodology] = useState<boolean>(false);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
+  const [showImportModal, setShowImportModal] = useState<boolean>(false);
   const [editingCelebrity, setEditingCelebrity] = useState<Celebrity | null>(null);
 
   const mapSectionRef = useRef<HTMLDivElement | null>(null);
 
-  const allCelebrities = useMemo(
-    () => [...customCelebrities, ...CELEBRITIES],
-    [customCelebrities]
+  const importedCelebrityIds = useMemo(
+    () => new Set(Object.keys(importedFlightsMap)),
+    [importedFlightsMap]
   );
+
+  // Merge custom celebrities + built-in celebrities, applying any imported CSV/JSON flight overrides
+  const allCelebrities = useMemo(() => {
+    const merged = [...customCelebrities, ...CELEBRITIES];
+    return merged.map((c) => {
+      const override = importedFlightsMap[c.id];
+      if (!override) return c;
+      return { ...c, rawFlights: override };
+    });
+  }, [customCelebrities, importedFlightsMap]);
 
   const flightsByCelebrity = useMemo(
     () => buildFlightsMap(allCelebrities),
@@ -50,6 +72,13 @@ export function App() {
     if (yearFilter === 'all') return all;
     return all.filter((f) => f.year === yearFilter);
   }, [flightsByCelebrity, celebrity.id, yearFilter]);
+
+  const activeAdsbSummary = useMemo(
+    () => getAdsbSummary(celebrity.id, yearFilter),
+    [celebrity.id, yearFilter]
+  );
+
+  const hasImportedFlights = importedCelebrityIds.has(celebrity.id);
 
   const handleSelectCelebrity = (id: string) => {
     setSelectedCelebrityId(id);
@@ -77,6 +106,14 @@ export function App() {
     const updated = customCelebrities.filter((c) => c.id !== id);
     setCustomCelebrities(updated);
     saveCustomCelebrities(updated);
+
+    if (importedFlightsMap[id]) {
+      const nextImported = { ...importedFlightsMap };
+      delete nextImported[id];
+      setImportedFlightsMap(nextImported);
+      saveImportedFlightsMap(nextImported);
+    }
+
     if (selectedCelebrityId === id) {
       setSelectedCelebrityId(updated[0]?.id ?? CELEBRITIES[0].id);
       setSelectedFlightId(null);
@@ -93,7 +130,6 @@ export function App() {
     setCustomCelebrities(updated);
     saveCustomCelebrities(updated);
 
-    // Ensure the new/edited celebrity is immediately visible & animated
     if (categoryFilter !== 'Toutes' && categoryFilter !== saved.category) {
       setCategoryFilter('Toutes');
     }
@@ -116,6 +152,60 @@ export function App() {
     setTimeout(() => {
       mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 80);
+  };
+
+  const handleImportFlights = (
+    targetCelebrityId: string,
+    incomingFlights: RawFlight[],
+    mode: 'replace' | 'merge'
+  ) => {
+    const target = allCelebrities.find((c) => c.id === targetCelebrityId);
+    if (!target) return;
+
+    const nextFlights =
+      mode === 'merge'
+        ? [...target.rawFlights, ...incomingFlights].sort((a, b) => a.date.localeCompare(b.date))
+        : [...incomingFlights].sort((a, b) => a.date.localeCompare(b.date));
+
+    if (target.isCustom) {
+      const updatedCustom = customCelebrities.map((c) =>
+        c.id === targetCelebrityId ? { ...c, rawFlights: nextFlights } : c
+      );
+      setCustomCelebrities(updatedCustom);
+      saveCustomCelebrities(updatedCustom);
+    } else {
+      const nextMap = { ...importedFlightsMap, [targetCelebrityId]: nextFlights };
+      setImportedFlightsMap(nextMap);
+      saveImportedFlightsMap(nextMap);
+    }
+
+    const yearsPresent = Array.from(
+      new Set(nextFlights.map((f) => Number(f.date.slice(0, 4))))
+    );
+    if (yearsPresent.length > 1) {
+      setYearFilter('all');
+    } else if (yearsPresent.length === 1 && yearsPresent[0] >= 2022 && yearsPresent[0] <= 2026) {
+      setYearFilter(yearsPresent[0] as YearFilter);
+    }
+
+    setSelectedCelebrityId(targetCelebrityId);
+    setSelectedFlightId(null);
+    setShowImportModal(false);
+    setAnimationKey((k) => k + 1);
+
+    setTimeout(() => {
+      mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  };
+
+  const handleResetImportedFlights = () => {
+    if (!importedFlightsMap[celebrity.id]) return;
+    const nextMap = { ...importedFlightsMap };
+    delete nextMap[celebrity.id];
+    setImportedFlightsMap(nextMap);
+    saveImportedFlightsMap(nextMap);
+    setSelectedFlightId(null);
+    setAnimationKey((k) => k + 1);
   };
 
   const handleScrollToMap = () => {
@@ -156,8 +246,8 @@ export function App() {
             </div>
           </div>
 
-          {/* Right Controls: Add star + Radiative forcing toggle + Methodology */}
-          <div className="flex items-center gap-2">
+          {/* Right Controls: Add star + Import CSV + Radiative forcing toggle + Methodology */}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleOpenAddModal}
               className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition cursor-pointer shadow-md shadow-sky-500/20"
@@ -165,6 +255,15 @@ export function App() {
               <UserPlus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Ajouter une star</span>
               <span className="sm:hidden">Ajouter</span>
+            </button>
+
+            <button
+              onClick={() => setShowImportModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+            >
+              <Upload className="h-3.5 w-3.5 text-sky-400" />
+              <span className="hidden lg:inline">Importer CSV/JSON</span>
+              <span className="lg:hidden">CSV</span>
             </button>
 
             <button
@@ -227,6 +326,8 @@ export function App() {
         <SelectorBar
           celebrities={allCelebrities}
           flightsByCelebrity={flightsByCelebrity}
+          importedCelebrityIds={importedCelebrityIds}
+          dataMode={dataMode}
           selectedCelebrityId={selectedCelebrityId}
           onSelectCelebrity={handleSelectCelebrity}
           yearFilter={yearFilter}
@@ -252,10 +353,26 @@ export function App() {
           />
         </div>
 
+        {/* 2b. Transparent Data Scope Banner (ADS-B real totals vs Animated sample + CSV import) */}
+        <TransparencyBanner
+          celebrity={celebrity}
+          yearFilter={yearFilter}
+          mappedFlightsCount={flights.length}
+          adsbSummary={activeAdsbSummary}
+          dataMode={dataMode}
+          onChangeDataMode={setDataMode}
+          hasImportedFlights={hasImportedFlights}
+          onOpenImportModal={() => setShowImportModal(true)}
+          onResetImportedFlights={handleResetImportedFlights}
+          onOpenMethodology={() => setShowMethodology(true)}
+        />
+
         {/* 3. Carbon Footprint & French Citizen Comparator */}
         <CarbonComparison
           celebrities={allCelebrities}
           flightsByCelebrity={flightsByCelebrity}
+          importedCelebrityIds={importedCelebrityIds}
+          dataMode={dataMode}
           celebrity={celebrity}
           flights={flights}
           yearFilter={yearFilter}
@@ -270,9 +387,12 @@ export function App() {
           flights={flights}
           yearFilter={yearFilter}
           includeNonCo2={includeNonCo2}
+          adsbSummary={activeAdsbSummary}
+          hasImportedFlights={hasImportedFlights}
           selectedFlightId={selectedFlightId}
           onSelectFlight={setSelectedFlightId}
           onScrollToMap={handleScrollToMap}
+          onOpenImportModal={() => setShowImportModal(true)}
         />
 
         {/* Transparent Disclaimer Footer */}
@@ -280,10 +400,12 @@ export function App() {
           <div className="flex items-start gap-2.5">
             <Info className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong>JetTrace</strong> — Site 100 % statique (sans serveur, hébergeable
-              gratuitement). Empreinte française de référence :{' '}
-              <span className="text-slate-200">8,3 t CO₂eq/an</span> (SDES 2025). Les personnalités
-              que vous ajoutez sont sauvegardées localement dans votre navigateur.
+              <strong>JetTrace</strong> — Site 100 % statique hébergé sur Vercel. Empreinte
+              française de référence :{' '}
+              <span className="text-slate-200">8,3 t CO₂eq/an</span> (SDES 2025). Les bilans
+              annuels ADS-B s’appuient sur les observatoires publics (JetSpy, ClimateJets,
+              MyClimate, Yard) ; vos personnalités ajoutées et fichiers CSV/JSON importés sont
+              sauvegardés localement dans votre navigateur.
             </p>
           </div>
           <button
@@ -304,6 +426,13 @@ export function App() {
           setEditingCelebrity(null);
         }}
         onSave={handleSaveCelebrity}
+      />
+      <ImportFlightsModal
+        open={showImportModal}
+        celebrities={allCelebrities}
+        activeCelebrityId={celebrity.id}
+        onClose={() => setShowImportModal(false)}
+        onImportFlights={handleImportFlights}
       />
     </div>
   );
