@@ -1,17 +1,27 @@
 import React, { useMemo } from 'react';
 import {
-  Flame,
-  Users,
-  Globe,
-  Fuel,
-  Car,
-  TreePine,
-  TrainFront,
-  Plane,
-  TrendingUp,
-  Trophy,
-  AlertTriangle,
-} from 'lucide-react';
+  Avatar,
+  Box,
+  Card,
+  CardContent,
+  Chip,
+  Divider,
+  LinearProgress,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material';
+import LocalFireDepartmentIcon from '@mui/icons-material/LocalFireDepartment';
+import GroupsIcon from '@mui/icons-material/Groups';
+import PublicIcon from '@mui/icons-material/Public';
+import LocalGasStationIcon from '@mui/icons-material/LocalGasStation';
+import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
+import FlightIcon from '@mui/icons-material/Flight';
+import ParkIcon from '@mui/icons-material/Park';
+import TrainIcon from '@mui/icons-material/Train';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import type { Celebrity, DataMode, Flight, YearFilter } from '../types';
 import { YEARS } from '../data/celebrities';
 import { getAdsbCo2, getAdsbSummary } from '../data/adsbAnnualStats';
@@ -64,7 +74,10 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
       ? activeAdsb.distanceKm
       : flights.reduce((sum, f) => sum + f.distanceKm, 0);
     const totalDurationMin = activeAdsb
-      ? Math.round((activeAdsb.distanceKm / celebrity.aircraft.cruiseSpeedKmh + activeAdsb.flights * 0.34) * 60)
+      ? Math.round(
+          (activeAdsb.distanceKm / celebrity.aircraft.cruiseSpeedKmh + activeAdsb.flights * 0.34) *
+            60
+        )
       : flights.reduce((sum, f) => sum + f.durationMin, 0);
     const totalFuelLiters = activeAdsb
       ? activeAdsb.fuelLiters
@@ -105,7 +118,6 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
     };
   }, [activeAdsb, celebrity.aircraft.cruiseSpeedKmh, flights, includeNonCo2, yearFilter]);
 
-  // Yearly evolution for the selected celebrity (2022–2026)
   const yearlyData = useMemo(() => {
     const allCelebFlights = flightsByCelebrity[celebrity.id] ?? [];
     const rows = YEARS.map((yr) => {
@@ -124,23 +136,24 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
     return { rows, maxCo2 };
   }, [celebrity.id, celebrity.isCustom, isImported, dataMode, flightsByCelebrity, includeNonCo2]);
 
-  // Leaderboard across all stars for the active yearFilter
   const leaderboard = useMemo(() => {
-    const rows = celebrities.map((c) => {
-      const cImported = importedCelebrityIds.has(c.id);
-      const cAdsb =
-        dataMode === 'adsb' && !c.isCustom && !cImported
-          ? getAdsbSummary(c.id, yearFilter)
-          : null;
-      if (cAdsb) {
-        return { celebrity: c, co2: getAdsbCo2(cAdsb, includeNonCo2), count: cAdsb.flights };
-      }
-      const cFlights = (flightsByCelebrity[c.id] ?? []).filter((f) =>
-        yearFilter === 'all' ? true : f.year === yearFilter
-      );
-      const co2 = cFlights.reduce((acc, f) => acc + getFlightCo2(f, includeNonCo2), 0);
-      return { celebrity: c, co2, count: cFlights.length };
-    }).sort((a, b) => b.co2 - a.co2);
+    const rows = celebrities
+      .map((c) => {
+        const cImported = importedCelebrityIds.has(c.id);
+        const cAdsb =
+          dataMode === 'adsb' && !c.isCustom && !cImported
+            ? getAdsbSummary(c.id, yearFilter)
+            : null;
+        if (cAdsb) {
+          return { celebrity: c, co2: getAdsbCo2(cAdsb, includeNonCo2), count: cAdsb.flights };
+        }
+        const cFlights = (flightsByCelebrity[c.id] ?? []).filter((f) =>
+          yearFilter === 'all' ? true : f.year === yearFilter
+        );
+        const co2 = cFlights.reduce((acc, f) => acc + getFlightCo2(f, includeNonCo2), 0);
+        return { celebrity: c, co2, count: cFlights.length };
+      })
+      .sort((a, b) => b.co2 - a.co2);
     const maxCo2 = Math.max(rows[0]?.co2 ?? 1, 1);
     return { rows, maxCo2 };
   }, [celebrities, flightsByCelebrity, importedCelebrityIds, dataMode, yearFilter, includeNonCo2]);
@@ -148,393 +161,579 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
   const periodLabel = yearFilter === 'all' ? '2022–2026 (5 ans)' : `en ${yearFilter}`;
 
   return (
-    <section className="space-y-6">
-      {/* 4 Primary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Total CO2 */}
-        <div className="rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/10 via-[#0a101f] to-[#0a101f] p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-amber-300/90">
-              Bilan Carbone Total
-            </span>
-            <div className="rounded-lg bg-amber-500/15 p-2 text-amber-400">
-              <Flame className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-display text-3xl font-bold text-white font-mono-num">
-              {formatNumberFR(stats.totalCo2, 1)}
-            </span>
-            <span className="text-sm font-semibold text-amber-300">
-              t CO₂{includeNonCo2 ? 'éq' : ''}
-            </span>
-          </div>
-          <p className="mt-2 text-xs text-slate-400">
-            Moyenne de{' '}
-            <span className="font-mono-num font-semibold text-slate-200">
-              {formatNumberFR(stats.avgPerFlight, 1)} t
-            </span>{' '}
-            par vol ({activeAdsb ? `~${formatNumberFR(stats.totalFlightsCount)} vols ADS-B` : `${stats.totalFlightsCount} trajets`} {periodLabel})
-          </p>
-        </div>
+    <Stack spacing={3}>
+      {/* 4 Material KPI Cards */}
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: '1fr',
+            sm: 'repeat(2, minmax(0, 1fr))',
+            lg: 'repeat(4, minmax(0, 1fr))',
+          },
+          gap: 2,
+        }}
+      >
+        {/* KPI 1: Total CO2 */}
+        <Card elevation={1} sx={{ borderTop: '4px solid', borderTopColor: 'warning.main' }}>
+          <CardContent>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700 }}>
+                Bilan Carbone Total
+              </Typography>
+              <Avatar sx={{ width: 34, height: 34, bgcolor: 'warning.main' }}>
+                <LocalFireDepartmentIcon fontSize="small" />
+              </Avatar>
+            </Stack>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', mt: 1.5 }}>
+              <Typography variant="h4" className="font-mono-num" sx={{ fontWeight: 700 }}>
+                {formatNumberFR(stats.totalCo2, 1)}
+              </Typography>
+              <Typography variant="subtitle2" color="warning.main" sx={{ fontWeight: 700 }}>
+                t CO₂{includeNonCo2 ? 'éq' : ''}
+              </Typography>
+            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+              Moyenne de{' '}
+              <strong className="font-mono-num">{formatNumberFR(stats.avgPerFlight, 1)} t</strong>{' '}
+              par vol (
+              {activeAdsb
+                ? `~${formatNumberFR(stats.totalFlightsCount)} vols ADS-B`
+                : `${stats.totalFlightsCount} trajets`}{' '}
+              {periodLabel})
+            </Typography>
+          </CardContent>
+        </Card>
 
-        {/* Card 2: French Citizen Comparison */}
-        <div className="rounded-2xl border border-rose-500/25 bg-gradient-to-br from-rose-500/10 via-[#0a101f] to-[#0a101f] p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-rose-300/90">
-              Comparé à un Français
-            </span>
-            <div className="rounded-lg bg-rose-500/15 p-2 text-rose-400">
-              <Users className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-display text-3xl font-bold text-white font-mono-num">
-              {formatNumberFR(stats.frenchTotalYears, 1)}
-            </span>
-            <span className="text-sm font-semibold text-rose-300">ans d’un Français</span>
-          </div>
-          <p className="mt-2 text-xs text-slate-400">
-            Soit{' '}
-            <span className="font-mono-num font-semibold text-rose-300">
-              ×{formatNumberFR(stats.frenchRatio, 0)}
-            </span>{' '}
-            l’empreinte annuelle moyenne (8,3 t/an)
-            {stats.frenchLifetimes >= 1 && (
-              <span className="text-slate-300">
-                {' '}
-                · ≈ {formatNumberFR(stats.frenchLifetimes, 1)} vies
-              </span>
-            )}
-          </p>
-        </div>
+        {/* KPI 2: French Citizen Comparison */}
+        <Card elevation={1} sx={{ borderTop: '4px solid', borderTopColor: 'error.main' }}>
+          <CardContent>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700 }}>
+                Comparé à un Français
+              </Typography>
+              <Avatar sx={{ width: 34, height: 34, bgcolor: 'error.main' }}>
+                <GroupsIcon fontSize="small" />
+              </Avatar>
+            </Stack>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', mt: 1.5 }}>
+              <Typography variant="h4" className="font-mono-num" sx={{ fontWeight: 700 }}>
+                {formatNumberFR(stats.frenchTotalYears, 1)}
+              </Typography>
+              <Typography variant="subtitle2" color="error.main" sx={{ fontWeight: 700 }}>
+                ans d’un Français
+              </Typography>
+            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+              Soit{' '}
+              <Box
+                component="span"
+                className="font-mono-num"
+                sx={{ color: 'error.main', fontWeight: 700 }}
+              >
+                ×{formatNumberFR(stats.frenchRatio, 0)}
+              </Box>{' '}
+              l’empreinte annuelle moyenne (8,3 t/an)
+              {stats.frenchLifetimes >= 1 && (
+                <span> · ≈ {formatNumberFR(stats.frenchLifetimes, 1)} vies</span>
+              )}
+            </Typography>
+          </CardContent>
+        </Card>
 
-        {/* Card 3: Distance & Earth Laps */}
-        <div className="rounded-2xl border border-sky-500/25 bg-gradient-to-br from-sky-500/10 via-[#0a101f] to-[#0a101f] p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-sky-300/90">
-              Distance & Temps en vol
-            </span>
-            <div className="rounded-lg bg-sky-500/15 p-2 text-sky-400">
-              <Globe className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-display text-3xl font-bold text-white font-mono-num">
-              {formatNumberFR(stats.totalDistance)}
-            </span>
-            <span className="text-sm font-semibold text-sky-300">km</span>
-          </div>
-          <p className="mt-2 text-xs text-slate-400">
-            <span className="font-mono-num font-semibold text-slate-200">
-              {formatNumberFR(stats.earthLaps, 1)} tours
-            </span>{' '}
-            de la Terre · {formatDuration(stats.totalDurationMin)} dans les airs
-          </p>
-        </div>
+        {/* KPI 3: Distance & Earth Laps */}
+        <Card elevation={1} sx={{ borderTop: '4px solid', borderTopColor: 'primary.main' }}>
+          <CardContent>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700 }}>
+                Distance & Temps en vol
+              </Typography>
+              <Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.main' }}>
+                <PublicIcon fontSize="small" />
+              </Avatar>
+            </Stack>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', mt: 1.5 }}>
+              <Typography variant="h4" className="font-mono-num" sx={{ fontWeight: 700 }}>
+                {formatNumberFR(stats.totalDistance)}
+              </Typography>
+              <Typography variant="subtitle2" color="primary.main" sx={{ fontWeight: 700 }}>
+                km
+              </Typography>
+            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+              <strong className="font-mono-num">{formatNumberFR(stats.earthLaps, 1)} tours</strong>{' '}
+              de la Terre · {formatDuration(stats.totalDurationMin)} dans les airs
+            </Typography>
+          </CardContent>
+        </Card>
 
-        {/* Card 4: Fuel & Short Hops */}
-        <div className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/10 via-[#0a101f] to-[#0a101f] p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300/90">
-              Kérosène Jet A-1 Brûlé
-            </span>
-            <div className="rounded-lg bg-indigo-500/15 p-2 text-indigo-400">
-              <Fuel className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-display text-3xl font-bold text-white font-mono-num">
-              {formatNumberFR(Math.round(stats.totalFuelLiters / 1000))}
-            </span>
-            <span className="text-sm font-semibold text-indigo-300">000 L</span>
-          </div>
-          <p className="mt-2 text-xs text-slate-400 flex items-center justify-between gap-2">
-            <span>≈ {formatNumberFR(stats.totalFuelCostEur)} € carburant</span>
-            {stats.ultraShortCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
-                <AlertTriangle className="h-2.5 w-2.5" />
-                {stats.ultraShortCount} vol{stats.ultraShortCount > 1 ? 's' : ''} &lt;500 km
-              </span>
-            )}
-          </p>
-        </div>
-      </div>
+        {/* KPI 4: Jet Fuel */}
+        <Card elevation={1} sx={{ borderTop: '4px solid', borderTopColor: 'secondary.main' }}>
+          <CardContent>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700 }}>
+                Kérosène Jet A-1 Brûlé
+              </Typography>
+              <Avatar sx={{ width: 34, height: 34, bgcolor: 'secondary.main' }}>
+                <LocalGasStationIcon fontSize="small" />
+              </Avatar>
+            </Stack>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', mt: 1.5 }}>
+              <Typography variant="h4" className="font-mono-num" sx={{ fontWeight: 700 }}>
+                {formatNumberFR(Math.round(stats.totalFuelLiters / 1000))}
+              </Typography>
+              <Typography variant="subtitle2" color="secondary.main" sx={{ fontWeight: 700 }}>
+                000 L
+              </Typography>
+            </Stack>
+            <Stack
+              direction="row"
+              spacing={1}
+              sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 1 }}
+            >
+              <Typography variant="caption" color="text.secondary">
+                ≈ {formatNumberFR(stats.totalFuelCostEur)} € carburant
+              </Typography>
+              {stats.ultraShortCount > 0 && (
+                <Chip
+                  icon={<WarningAmberIcon sx={{ fontSize: 13 }} />}
+                  label={`${stats.ultraShortCount} <500 km`}
+                  size="small"
+                  color="error"
+                  variant="outlined"
+                  sx={{ height: 20, fontSize: 10 }}
+                />
+              )}
+            </Stack>
+          </CardContent>
+        </Card>
+      </Box>
 
       {/* Deep French Citizen Comparison Panel */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0a101f] p-5 sm:p-6 shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-5 border-b border-slate-800/80">
-          <div>
-            <h3 className="font-display text-lg font-bold text-white">
+      <Paper elevation={1} sx={{ p: { xs: 2.5, sm: 3 }, borderRadius: 3 }}>
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          sx={{
+            justifyContent: 'space-between',
+            alignItems: { xs: 'flex-start', md: 'center' },
+            pb: 2.5,
+          }}
+        >
+          <Box>
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>
               Face-à-Face : {celebrity.name} vs un citoyen français moyen
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-400">
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
               Comparaison basée sur l’empreinte carbone moyenne d’un Français (
-              <span className="text-emerald-300 font-semibold">8,3 t CO₂eq/an</span>, SDES 2025) et
-              l’objectif de l’Accord de Paris (
-              <span className="text-sky-300 font-semibold">2,0 t CO₂eq/an</span>).
-            </p>
-          </div>
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-right shrink-0">
-            <div className="text-[11px] text-rose-200/80">
+              <Box component="span" sx={{ color: 'success.main', fontWeight: 700 }}>
+                8,3 t CO₂eq/an
+              </Box>
+              , SDES 2025) et l’objectif Accord de Paris (
+              <Box component="span" sx={{ color: 'primary.main', fontWeight: 700 }}>
+                2,0 t CO₂eq/an
+              </Box>
+              ).
+            </Typography>
+          </Box>
+
+          <Paper
+            variant="outlined"
+            sx={{
+              px: 2.5,
+              py: 1.5,
+              borderColor: 'error.main',
+              bgcolor: 'action.hover',
+              textAlign: { xs: 'left', md: 'right' },
+              flexShrink: 0,
+            }}
+          >
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
               Pour émettre autant qu’un Français en 1 an, il suffit de :
-            </div>
-            <div className="font-display text-xl font-bold text-rose-300 font-mono-num">
+            </Typography>
+            <Typography
+              variant="h5"
+              color="error.main"
+              className="font-mono-num"
+              sx={{ fontWeight: 700 }}
+            >
               {stats.daysToEqualOneFrenchYear < 1
                 ? `${Math.max(1, Math.round(stats.daysToEqualOneFrenchYear * 24))} heures`
                 : `${formatNumberFR(stats.daysToEqualOneFrenchYear, 1)} jours`}
-            </div>
-          </div>
-        </div>
+            </Typography>
+          </Paper>
+        </Stack>
 
-        {/* Visual Scale Bars */}
-        <div className="mt-5 space-y-4">
-          {/* Star Bar */}
-          <div>
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <span className="font-semibold text-white">
-                ✈️ {celebrity.name} — Jet privé seul ({yearFilter === 'all' ? 'moyenne/an' : yearFilter})
-              </span>
-              <span className="font-mono-num font-bold text-amber-300">
+        <Divider />
+
+        {/* Visual Scale Bars using MUI LinearProgress */}
+        <Stack spacing={2.25} sx={{ mt: 2.5 }}>
+          <Box>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 0.75 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                ✈️ {celebrity.name} — Jet privé seul (
+                {yearFilter === 'all' ? 'moyenne/an' : yearFilter})
+              </Typography>
+              <Typography
+                variant="body2"
+                color="warning.main"
+                className="font-mono-num"
+                sx={{ fontWeight: 700 }}
+              >
                 {formatNumberFR(yearFilter === 'all' ? stats.totalCo2 / 5 : stats.totalCo2, 1)} t
                 CO₂/an
-              </span>
-            </div>
-            <div className="h-4 w-full rounded-full bg-slate-900 overflow-hidden p-0.5 border border-slate-800">
-              <div
-                className="h-full rounded-full transition-all duration-700"
-                style={{
-                  width: '100%',
-                  background: `linear-gradient(90deg, ${celebrity.accentColor}, #f59e0b)`,
-                }}
-              />
-            </div>
-          </div>
+              </Typography>
+            </Stack>
+            <LinearProgress
+              variant="determinate"
+              value={100}
+              color="warning"
+              sx={{ height: 12, borderRadius: 6 }}
+            />
+          </Box>
 
-          {/* French Citizen Bar */}
-          <div>
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <span className="font-medium text-emerald-300">
+          <Box>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 0.75 }}>
+              <Typography variant="body2" color="success.main" sx={{ fontWeight: 500 }}>
                 🇫🇷 Français moyen (logement, alimentation, transports, biens inclus)
-              </span>
-              <span className="font-mono-num font-semibold text-emerald-300">
+              </Typography>
+              <Typography
+                variant="body2"
+                color="success.main"
+                className="font-mono-num"
+                sx={{ fontWeight: 700 }}
+              >
                 8,3 t CO₂eq/an ({formatNumberFR(100 / Math.max(1, stats.frenchRatio), 1)}%)
-              </span>
-            </div>
-            <div className="h-4 w-full rounded-full bg-slate-900 overflow-hidden p-0.5 border border-slate-800">
-              <div
-                className="h-full rounded-full bg-emerald-400 transition-all duration-700"
-                style={{
-                  width: `${Math.max(1.2, Math.min(100, (1 / Math.max(1, stats.frenchRatio)) * 100))}%`,
-                }}
-              />
-            </div>
-          </div>
+              </Typography>
+            </Stack>
+            <LinearProgress
+              variant="determinate"
+              value={Math.max(1.5, Math.min(100, (1 / Math.max(1, stats.frenchRatio)) * 100))}
+              color="success"
+              sx={{ height: 12, borderRadius: 6 }}
+            />
+          </Box>
 
-          {/* Paris Agreement Target Bar */}
-          <div>
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <span className="font-medium text-sky-300">
+          <Box>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 0.75 }}>
+              <Typography variant="body2" color="primary.main" sx={{ fontWeight: 500 }}>
                 🎯 Objectif Accord de Paris 2050 (budget soutenable par habitant)
-              </span>
-              <span className="font-mono-num font-semibold text-sky-300">
+              </Typography>
+              <Typography
+                variant="body2"
+                color="primary.main"
+                className="font-mono-num"
+                sx={{ fontWeight: 700 }}
+              >
                 2,0 t CO₂eq/an (×{formatNumberFR(stats.parisRatio, 0)} dépassé)
-              </span>
-            </div>
-            <div className="h-4 w-full rounded-full bg-slate-900 overflow-hidden p-0.5 border border-slate-800">
-              <div
-                className="h-full rounded-full bg-sky-400 transition-all duration-700"
-                style={{
-                  width: `${Math.max(0.7, Math.min(100, (1 / Math.max(1, stats.parisRatio)) * 100))}%`,
-                }}
-              />
-            </div>
-          </div>
-        </div>
+              </Typography>
+            </Stack>
+            <LinearProgress
+              variant="determinate"
+              value={Math.max(1, Math.min(100, (1 / Math.max(1, stats.parisRatio)) * 100))}
+              color="primary"
+              sx={{ height: 12, borderRadius: 6 }}
+            />
+          </Box>
+        </Stack>
 
         {/* 4 Concrete Real-World Equivalences */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3.5">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <Car className="h-4 w-4 text-sky-400" />
-              <span>En voiture essence</span>
-            </div>
-            <div className="mt-1.5 font-mono-num text-lg font-bold text-white">
+        <Box
+          sx={{
+            mt: 3,
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: '1fr',
+              sm: 'repeat(2, minmax(0, 1fr))',
+              lg: 'repeat(4, minmax(0, 1fr))',
+            },
+            gap: 2,
+          }}
+        >
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5 }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: 'text.secondary' }}>
+              <DirectionsCarIcon fontSize="small" color="primary" />
+              <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                En voiture essence
+              </Typography>
+            </Stack>
+            <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.75 }}>
               {formatNumberFR(stats.carKm)} km
-            </div>
-            <div className="text-[11px] text-slate-500">
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
               ≈ {formatNumberFR(stats.carKm / 40075, 1)} tours de la Terre
-            </div>
-          </div>
+            </Typography>
+          </Paper>
 
-          <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3.5">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <Plane className="h-4 w-4 text-amber-400" />
-              <span>Paris ↔ New York (éco)</span>
-            </div>
-            <div className="mt-1.5 font-mono-num text-lg font-bold text-white">
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5 }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: 'text.secondary' }}>
+              <FlightIcon fontSize="small" color="warning" />
+              <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                Paris ↔ New York (éco)
+              </Typography>
+            </Stack>
+            <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.75 }}>
               {formatNumberFR(stats.parisNycRoundTrips)} A/R
-            </div>
-            <div className="text-[11px] text-slate-500">
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
               sur vol commercial (1,75 t CO₂/AR)
-            </div>
-          </div>
+            </Typography>
+          </Paper>
 
-          <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3.5">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <TreePine className="h-4 w-4 text-emerald-400" />
-              <span>Arbres pour absorber</span>
-            </div>
-            <div className="mt-1.5 font-mono-num text-lg font-bold text-white">
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5 }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: 'text.secondary' }}>
+              <ParkIcon fontSize="small" color="success" />
+              <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                Arbres pour absorber
+              </Typography>
+            </Stack>
+            <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.75 }}>
               {formatNumberFR(stats.treesNeeded)}
-            </div>
-            <div className="text-[11px] text-slate-500">
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
               arbres matures pendant 1 an complet
-            </div>
-          </div>
+            </Typography>
+          </Paper>
 
-          <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3.5">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <TrainFront className="h-4 w-4 text-indigo-400" />
-              <span>Paris ↔ Marseille en TGV</span>
-            </div>
-            <div className="mt-1.5 font-mono-num text-lg font-bold text-white">
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5 }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: 'text.secondary' }}>
+              <TrainIcon fontSize="small" color="secondary" />
+              <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                Paris ↔ Marseille en TGV
+              </Typography>
+            </Stack>
+            <Typography variant="h6" className="font-mono-num" sx={{ fontWeight: 700, mt: 0.75 }}>
               {formatNumberFR(stats.tgvTrips)}
-            </div>
-            <div className="text-[11px] text-slate-500">
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
               trajets en train électrique (2,4 kg CO₂)
-            </div>
-          </div>
-        </div>
-      </div>
+            </Typography>
+          </Paper>
+        </Box>
+      </Paper>
 
       {/* Bottom Charts Grid: Yearly Evolution + Leaderboard */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' },
+          gap: 3,
+        }}
+      >
         {/* Yearly Evolution 2022–2026 */}
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0a101f] p-5 shadow-xl flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-sky-400" />
-                Évolution annuelle — {celebrity.name}
-              </h3>
-              <span className="text-[11px] text-slate-500">Cliquez une année</span>
-            </div>
-            <p className="mt-1 text-xs text-slate-400">
+        <Paper
+          elevation={1}
+          sx={{
+            p: 2.5,
+            borderRadius: 3,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Box>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <TrendingUpIcon color="primary" fontSize="small" />
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                  Évolution annuelle — {celebrity.name}
+                </Typography>
+              </Stack>
+              <Typography variant="caption" color="text.disabled">
+                Cliquez une année
+              </Typography>
+            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
               {activeAdsb
                 ? 'Totaux annuels ADS-B recensés / estimés (2022–2026).'
                 : 'Émissions de CO₂ par année sur les trajets cartographiés (2022–2026).'}
-            </p>
-          </div>
+            </Typography>
+          </Box>
 
-          <div className="mt-6 grid grid-cols-5 gap-3 items-end h-48 pt-6">
+          <Box
+            sx={{
+              mt: 3,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+              gap: 1.5,
+              alignItems: 'end',
+              height: 210,
+              pt: 2,
+            }}
+          >
             {yearlyData.rows.map((row) => {
               const heightPct = Math.max(10, (row.co2 / yearlyData.maxCo2) * 100);
               const isSelected = yearFilter === row.year;
               return (
-                <button
+                <Box
                   key={row.year}
+                  component="button"
+                  type="button"
                   onClick={() => onSelectYear(row.year as YearFilter)}
-                  className="group flex flex-col items-center h-full justify-end cursor-pointer"
+                  sx={{
+                    all: 'unset',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    height: '100%',
+                    justifyContent: 'flex-end',
+                    '&:hover .bar-fill': { opacity: 1 },
+                  }}
                 >
-                  <div className="mb-1.5 text-[11px] font-mono-num font-semibold text-slate-300 group-hover:text-white transition">
+                  <Typography
+                    variant="caption"
+                    className="font-mono-num"
+                    sx={{ fontWeight: 700, mb: 0.75 }}
+                  >
                     {formatNumberFR(row.co2, 0)} t
-                  </div>
-                  <div className="w-full flex-1 flex items-end justify-center">
-                    <div
-                      className={`w-full max-w-[44px] rounded-t-lg transition-all duration-500 ${
-                        isSelected
-                          ? 'ring-2 ring-sky-300 shadow-[0_0_20px_rgba(56,189,248,0.35)]'
-                          : 'opacity-75 group-hover:opacity-100'
-                      }`}
-                      style={{
+                  </Typography>
+                  <Box
+                    sx={{
+                      width: '100%',
+                      flex: 1,
+                      display: 'flex',
+                      alignItems: 'flex-end',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Box
+                      className="bar-fill"
+                      sx={{
+                        width: '100%',
+                        maxWidth: 46,
                         height: `${heightPct}%`,
-                        background: isSelected
-                          ? `linear-gradient(180deg, #38bdf8, ${celebrity.accentColor})`
-                          : `linear-gradient(180deg, ${celebrity.accentColor}, #1e293b)`,
+                        borderRadius: '8px 8px 0 0',
+                        bgcolor: isSelected ? 'primary.main' : celebrity.accentColor,
+                        opacity: isSelected ? 1 : 0.72,
+                        boxShadow: isSelected ? 3 : 0,
+                        transition: 'all 0.35s ease',
                       }}
                     />
-                  </div>
-                  <div
-                    className={`mt-2 font-mono-num text-xs font-bold ${
-                      isSelected ? 'text-sky-300' : 'text-slate-400 group-hover:text-slate-200'
-                    }`}
+                  </Box>
+                  <Typography
+                    variant="caption"
+                    color={isSelected ? 'primary.main' : 'text.primary'}
+                    className="font-mono-num"
+                    sx={{ fontWeight: 700, mt: 1 }}
                   >
                     {row.year}
-                  </div>
-                  <div className="text-[10px] text-slate-500">{row.count} vols</div>
-                </button>
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10 }}>
+                    {row.count} vols
+                  </Typography>
+                </Box>
               );
             })}
-          </div>
-        </div>
+          </Box>
+        </Paper>
 
         {/* Global Ranking Leaderboard */}
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0a101f] p-5 shadow-xl">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-amber-400" />
-              Classement carbone ({yearFilter === 'all' ? '2022–2026' : yearFilter})
-            </h3>
-            <span className="text-[11px] text-slate-500">Cliquez une star</span>
-          </div>
-          <p className="mt-1 text-xs text-slate-400">
-            Comparaison des {celebrities.length} personnalités suivies (en tonnes de CO₂{includeNonCo2 ? 'éq' : ''} —{' '}
+        <Paper elevation={1} sx={{ p: 2.5, borderRadius: 3 }}>
+          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <EmojiEventsIcon color="warning" fontSize="small" />
+              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                Classement carbone ({yearFilter === 'all' ? '2022–2026' : yearFilter})
+              </Typography>
+            </Stack>
+            <Typography variant="caption" color="text.disabled">
+              Cliquez une star
+            </Typography>
+          </Stack>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+            Comparaison des {celebrities.length} personnalités suivies (en tonnes de CO₂
+            {includeNonCo2 ? 'éq' : ''} —{' '}
             {dataMode === 'adsb' ? 'totaux ADS-B réels' : 'trajets animés'}).
-          </p>
+          </Typography>
 
-          <div className="mt-4 space-y-2">
+          <Stack spacing={1} sx={{ mt: 2 }}>
             {leaderboard.rows.map((item, idx) => {
               const isCurrent = item.celebrity.id === celebrity.id;
               const widthPct = Math.max(4, (item.co2 / leaderboard.maxCo2) * 100);
               return (
-                <button
+                <Box
                   key={item.celebrity.id}
+                  component="button"
+                  type="button"
                   onClick={() => onSelectCelebrity(item.celebrity.id)}
-                  className={`w-full rounded-lg px-2.5 py-1.5 text-left transition cursor-pointer ${
-                    isCurrent
-                      ? 'bg-slate-800/90 ring-1 ring-sky-400/60'
-                      : 'hover:bg-slate-800/45'
-                  }`}
+                  sx={{
+                    all: 'unset',
+                    cursor: 'pointer',
+                    display: 'block',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    borderRadius: 2,
+                    px: 1.25,
+                    py: 0.75,
+                    bgcolor: isCurrent ? 'action.selected' : 'transparent',
+                    border: '1px solid',
+                    borderColor: isCurrent ? 'primary.main' : 'transparent',
+                    transition: 'background-color 0.15s ease',
+                    '&:hover': { bgcolor: 'action.hover' },
+                  }}
                 >
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono-num text-[11px] text-slate-500 w-4">
+                  <Stack
+                    direction="row"
+                    sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}
+                  >
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+                      <Typography
+                        variant="caption"
+                        color="text.disabled"
+                        className="font-mono-num"
+                        sx={{ width: 22 }}
+                      >
                         #{idx + 1}
-                      </span>
-                      <span
-                        className={`truncate font-medium ${
-                          isCurrent ? 'text-white font-semibold' : 'text-slate-300'
-                        }`}
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        noWrap
+                        sx={{ fontWeight: isCurrent ? 700 : 500 }}
                       >
                         {item.celebrity.name}
-                      </span>
-                      <span className="hidden sm:inline text-[10px] text-slate-500 truncate">
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        color="text.disabled"
+                        sx={{ display: { xs: 'none', sm: 'inline' }, fontSize: 11 }}
+                      >
                         ({item.celebrity.aircraft.model.split(' ')[0]})
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 font-mono-num">
-                      <span className="text-[11px] text-slate-500">{item.count} vols</span>
-                      <span className="font-semibold text-amber-300">
+                      </Typography>
+                    </Stack>
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
+                      <Typography variant="caption" color="text.secondary" className="font-mono-num">
+                        {item.count} vols
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        color="warning.main"
+                        className="font-mono-num"
+                        sx={{ fontWeight: 700 }}
+                      >
                         {formatNumberFR(item.co2, 0)} t
-                      </span>
-                    </div>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${widthPct}%`,
-                        backgroundColor: isCurrent ? '#38bdf8' : item.celebrity.accentColor,
-                      }}
-                    />
-                  </div>
-                </button>
+                      </Typography>
+                    </Stack>
+                  </Stack>
+                  <LinearProgress
+                    variant="determinate"
+                    value={widthPct}
+                    sx={{
+                      height: 6,
+                      borderRadius: 3,
+                      bgcolor: 'action.hover',
+                      '& .MuiLinearProgress-bar': {
+                        bgcolor: isCurrent ? 'primary.main' : item.celebrity.accentColor,
+                        borderRadius: 3,
+                      },
+                    }}
+                  />
+                </Box>
               );
             })}
-          </div>
-        </div>
-      </div>
-    </section>
+          </Stack>
+        </Paper>
+      </Box>
+    </Stack>
   );
 };

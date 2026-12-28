@@ -1,5 +1,29 @@
 import { useMemo, useRef, useState } from 'react';
-import { Plane, BookOpen, Flame, Sparkles, Info, UserPlus, Upload } from 'lucide-react';
+import {
+  AppBar,
+  Box,
+  Button,
+  Chip,
+  Container,
+  CssBaseline,
+  FormControlLabel,
+  IconButton,
+  Paper,
+  Stack,
+  Switch,
+  ThemeProvider,
+  Toolbar,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import FlightTakeoffIcon from '@mui/icons-material/FlightTakeoff';
+import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import MenuBookIcon from '@mui/icons-material/MenuBook';
+import DarkModeIcon from '@mui/icons-material/DarkMode';
+import LightModeIcon from '@mui/icons-material/LightMode';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import { createJetTraceTheme, type ThemeMode } from './theme';
 import { CELEBRITIES } from './data/celebrities';
 import { getAdsbSummary } from './data/adsbAnnualStats';
 import {
@@ -22,6 +46,7 @@ import { AddCelebrityModal } from './components/AddCelebrityModal';
 import { ImportFlightsModal } from './components/ImportFlightsModal';
 
 export function App() {
+  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
   const [customCelebrities, setCustomCelebrities] = useState<Celebrity[]>(() =>
     loadCustomCelebrities()
   );
@@ -42,12 +67,13 @@ export function App() {
 
   const mapSectionRef = useRef<HTMLDivElement | null>(null);
 
+  const theme = useMemo(() => createJetTraceTheme(themeMode), [themeMode]);
+
   const importedCelebrityIds = useMemo(
     () => new Set(Object.keys(importedFlightsMap)),
     [importedFlightsMap]
   );
 
-  // Merge custom celebrities + built-in celebrities, applying any imported CSV/JSON flight overrides
   const allCelebrities = useMemo(() => {
     const merged = [...customCelebrities, ...CELEBRITIES];
     return merged.map((c) => {
@@ -213,228 +239,272 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#060a13] text-slate-100">
-      {/* Subtle ambient background glow */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div
-          className="absolute -top-40 left-1/4 h-[520px] w-[520px] rounded-full opacity-[0.07] blur-3xl transition-colors duration-700"
-          style={{ backgroundColor: celebrity.accentColor }}
-        />
-        <div className="absolute top-1/3 right-0 h-[420px] w-[420px] rounded-full bg-sky-500/[0.06] blur-3xl" />
-      </div>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
+        {/* Material AppBar */}
+        <AppBar
+          position="sticky"
+          color="default"
+          elevation={1}
+          sx={{ bgcolor: 'background.paper', zIndex: 1100 }}
+        >
+          <Container maxWidth="xl">
+            <Toolbar disableGutters sx={{ gap: 1.5, flexWrap: 'wrap', py: 0.75 }}>
+              {/* Brand */}
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', flexGrow: 1 }}>
+                <Box
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 2,
+                    bgcolor: 'primary.main',
+                    color: 'primary.contrastText',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: 2,
+                  }}
+                >
+                  <FlightTakeoffIcon fontSize="small" />
+                </Box>
+                <Box>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.1 }}>
+                      JetTrace
+                    </Typography>
+                    <Chip
+                      label="2022–2026"
+                      size="small"
+                      color="primary"
+                      variant="outlined"
+                      sx={{ height: 20, fontSize: 11, fontFamily: 'Roboto Mono' }}
+                    />
+                  </Stack>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: { xs: 'none', sm: 'block' } }}
+                  >
+                    Observatoire animé des jets privés & bilan carbone comparé
+                  </Typography>
+                </Box>
+              </Stack>
 
-      {/* Top Sticky Navbar */}
-      <header className="sticky top-0 z-[1000] border-b border-slate-800/80 bg-[#060a13]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3">
-          {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 text-slate-950 shadow-lg shadow-sky-500/25">
-              <Plane className="h-5 w-5 -rotate-45 stroke-[2.3]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-lg font-bold tracking-tight text-white">
-                  JetTrace
-                </h1>
-                <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono-num text-[10px] font-semibold text-sky-300">
-                  2022–2026
-                </span>
-              </div>
-              <p className="hidden sm:block text-[11px] text-slate-400">
-                Observatoire animé des jets privés & bilan carbone comparé
-              </p>
-            </div>
-          </div>
-
-          {/* Right Controls: Add star + Import CSV + Radiative forcing toggle + Methodology */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={handleOpenAddModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition cursor-pointer shadow-md shadow-sky-500/20"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Ajouter une star</span>
-              <span className="sm:hidden">Ajouter</span>
-            </button>
-
-            <button
-              onClick={() => setShowImportModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-            >
-              <Upload className="h-3.5 w-3.5 text-sky-400" />
-              <span className="hidden lg:inline">Importer CSV/JSON</span>
-              <span className="lg:hidden">CSV</span>
-            </button>
-
-            <button
-              onClick={() => setIncludeNonCo2((v) => !v)}
-              title="L'ADEME et le GIEC recommandent d'appliquer un facteur ×1,9 pour intégrer les traînées de condensation et NOx en haute altitude."
-              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
-                includeNonCo2
-                  ? 'border-amber-500/45 bg-amber-500/12 text-amber-200'
-                  : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:text-white'
-              }`}
-            >
-              <Flame className="h-3.5 w-3.5 text-amber-400" />
-              <span className="hidden md:inline">Effets hors-CO₂ (×1,9)</span>
-              <span className="md:hidden">×1,9</span>
-              <span
-                className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition ${
-                  includeNonCo2 ? 'bg-amber-400' : 'bg-slate-700'
-                }`}
+              {/* Toolbar Actions */}
+              <Stack
+                direction="row"
+                spacing={1}
+                useFlexGap
+                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
               >
-                <span
-                  className={`h-3 w-3 rounded-full bg-slate-950 transition-transform ${
-                    includeNonCo2 ? 'translate-x-3' : 'translate-x-0'
-                  }`}
-                />
-              </span>
-            </button>
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<PersonAddIcon />}
+                  onClick={handleOpenAddModal}
+                >
+                  Ajouter une star
+                </Button>
 
-            <button
-              onClick={() => setShowMethodology(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-            >
-              <BookOpen className="h-3.5 w-3.5 text-sky-400" />
-              <span className="hidden sm:inline">Méthodologie</span>
-            </button>
-          </div>
-        </div>
-      </header>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<UploadFileIcon />}
+                  onClick={() => setShowImportModal(true)}
+                >
+                  Importer CSV/JSON
+                </Button>
 
-      {/* Main Content */}
-      <main className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 py-6 space-y-6">
-        {/* Intro banner */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900/80 px-3 py-1 text-[11px] font-medium text-sky-300 mb-2">
-              <Sparkles className="h-3 w-3" />
-              Sélectionnez ou ajoutez une star et une année — l’animation démarre automatiquement
-            </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Trajets aériens des plus grandes stars mondiales
-            </h2>
-            <p className="mt-1 text-sm text-slate-400 max-w-2xl">
-              {celebrity.tagline}. Appareil principal :{' '}
-              <span className="text-slate-200 font-medium">{celebrity.aircraft.model}</span> (
-              {celebrity.aircraft.fuelBurnLitersPerHour.toLocaleString('fr-FR')} L kérosène/h).
-            </p>
-          </div>
-        </div>
+                <Tooltip title="L'ADEME et le GIEC recommandent un facteur ×1,9 pour les effets hors-CO₂ en haute altitude (traînées de condensation, NOx).">
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        size="small"
+                        color="warning"
+                        checked={includeNonCo2}
+                        onChange={(e) => setIncludeNonCo2(e.target.checked)}
+                      />
+                    }
+                    label={
+                      <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                        Hors-CO₂ (×1,9)
+                      </Typography>
+                    }
+                    sx={{ ml: 0.5, mr: 0.5 }}
+                  />
+                </Tooltip>
 
-        {/* 1. Star & Year Selector */}
-        <SelectorBar
+                <Button
+                  variant="text"
+                  size="small"
+                  startIcon={<MenuBookIcon />}
+                  onClick={() => setShowMethodology(true)}
+                >
+                  Méthodologie
+                </Button>
+
+                <Tooltip
+                  title={
+                    themeMode === 'light'
+                      ? 'Passer en thème sombre Material UI'
+                      : 'Passer en thème clair Material UI'
+                  }
+                >
+                  <IconButton
+                    size="small"
+                    color="primary"
+                    aria-label="Changer le thème clair ou sombre"
+                    onClick={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
+                  >
+                    {themeMode === 'light' ? <DarkModeIcon /> : <LightModeIcon />}
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+            </Toolbar>
+          </Container>
+        </AppBar>
+
+        {/* Main Content */}
+        <Container maxWidth="xl" sx={{ py: 3 }}>
+          <Stack spacing={3}>
+            {/* Intro Heading */}
+            <Box>
+              <Typography variant="h4" component="h2" gutterBottom>
+                Trajets aériens des plus grandes stars mondiales
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 780 }}>
+                {celebrity.tagline}. Appareil principal :{' '}
+                <strong>{celebrity.aircraft.model}</strong> (
+                {celebrity.aircraft.fuelBurnLitersPerHour.toLocaleString('fr-FR')} L kérosène/h).
+              </Typography>
+            </Box>
+
+            {/* 1. Selector Bar */}
+            <SelectorBar
+              celebrities={allCelebrities}
+              flightsByCelebrity={flightsByCelebrity}
+              importedCelebrityIds={importedCelebrityIds}
+              dataMode={dataMode}
+              selectedCelebrityId={selectedCelebrityId}
+              onSelectCelebrity={handleSelectCelebrity}
+              yearFilter={yearFilter}
+              onSelectYear={handleSelectYear}
+              categoryFilter={categoryFilter}
+              onSelectCategory={setCategoryFilter}
+              includeNonCo2={includeNonCo2}
+              onOpenAddModal={handleOpenAddModal}
+              onEditCelebrity={handleEditCelebrity}
+              onDeleteCelebrity={handleDeleteCelebrity}
+            />
+
+            {/* 2. Animated Map */}
+            <Box ref={mapSectionRef}>
+              <FlightMap
+                celebrity={celebrity}
+                flights={flights}
+                yearFilter={yearFilter}
+                includeNonCo2={includeNonCo2}
+                themeMode={themeMode}
+                selectedFlightId={selectedFlightId}
+                onSelectFlight={setSelectedFlightId}
+                animationKey={animationKey}
+              />
+            </Box>
+
+            {/* 2b. Transparency Banner */}
+            <TransparencyBanner
+              celebrity={celebrity}
+              yearFilter={yearFilter}
+              mappedFlightsCount={flights.length}
+              adsbSummary={activeAdsbSummary}
+              dataMode={dataMode}
+              onChangeDataMode={setDataMode}
+              hasImportedFlights={hasImportedFlights}
+              onOpenImportModal={() => setShowImportModal(true)}
+              onResetImportedFlights={handleResetImportedFlights}
+              onOpenMethodology={() => setShowMethodology(true)}
+            />
+
+            {/* 3. Carbon Comparison & Charts */}
+            <CarbonComparison
+              celebrities={allCelebrities}
+              flightsByCelebrity={flightsByCelebrity}
+              importedCelebrityIds={importedCelebrityIds}
+              dataMode={dataMode}
+              celebrity={celebrity}
+              flights={flights}
+              yearFilter={yearFilter}
+              includeNonCo2={includeNonCo2}
+              onSelectYear={handleSelectYear}
+              onSelectCelebrity={handleSelectCelebrity}
+            />
+
+            {/* 4. Data Table */}
+            <FlightsTable
+              celebrity={celebrity}
+              flights={flights}
+              yearFilter={yearFilter}
+              includeNonCo2={includeNonCo2}
+              adsbSummary={activeAdsbSummary}
+              hasImportedFlights={hasImportedFlights}
+              selectedFlightId={selectedFlightId}
+              onSelectFlight={setSelectedFlightId}
+              onScrollToMap={handleScrollToMap}
+              onOpenImportModal={() => setShowImportModal(true)}
+            />
+
+            {/* Footer */}
+            <Paper variant="outlined" sx={{ px: 2.5, py: 2, borderRadius: 3 }}>
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={1.5}
+                sx={{
+                  justifyContent: 'space-between',
+                  alignItems: { xs: 'flex-start', sm: 'center' },
+                }}
+              >
+                <Stack direction="row" spacing={1.25} sx={{ alignItems: 'flex-start' }}>
+                  <InfoOutlinedIcon fontSize="small" color="primary" sx={{ mt: 0.2 }} />
+                  <Typography variant="caption" color="text.secondary">
+                    <strong>JetTrace</strong> — Interface Material UI hébergée gratuitement sur
+                    Vercel. Empreinte française de référence : <strong>8,3 t CO₂eq/an</strong> (SDES
+                    2025). Les bilans annuels ADS-B s’appuient sur les observatoires publics
+                    (JetSpy, ClimateJets, MyClimate, Yard).
+                  </Typography>
+                </Stack>
+                <Button
+                  size="small"
+                  variant="text"
+                  onClick={() => setShowMethodology(true)}
+                  sx={{ flexShrink: 0 }}
+                >
+                  Voir les formules
+                </Button>
+              </Stack>
+            </Paper>
+          </Stack>
+        </Container>
+
+        <MethodologyModal open={showMethodology} onClose={() => setShowMethodology(false)} />
+        <AddCelebrityModal
+          open={showAddModal}
+          editingCelebrity={editingCelebrity}
+          onClose={() => {
+            setShowAddModal(false);
+            setEditingCelebrity(null);
+          }}
+          onSave={handleSaveCelebrity}
+        />
+        <ImportFlightsModal
+          open={showImportModal}
           celebrities={allCelebrities}
-          flightsByCelebrity={flightsByCelebrity}
-          importedCelebrityIds={importedCelebrityIds}
-          dataMode={dataMode}
-          selectedCelebrityId={selectedCelebrityId}
-          onSelectCelebrity={handleSelectCelebrity}
-          yearFilter={yearFilter}
-          onSelectYear={handleSelectYear}
-          categoryFilter={categoryFilter}
-          onSelectCategory={setCategoryFilter}
-          includeNonCo2={includeNonCo2}
-          onOpenAddModal={handleOpenAddModal}
-          onEditCelebrity={handleEditCelebrity}
-          onDeleteCelebrity={handleDeleteCelebrity}
+          activeCelebrityId={celebrity.id}
+          onClose={() => setShowImportModal(false)}
+          onImportFlights={handleImportFlights}
         />
-
-        {/* 2. Animated Interactive World Map */}
-        <div ref={mapSectionRef}>
-          <FlightMap
-            celebrity={celebrity}
-            flights={flights}
-            yearFilter={yearFilter}
-            includeNonCo2={includeNonCo2}
-            selectedFlightId={selectedFlightId}
-            onSelectFlight={setSelectedFlightId}
-            animationKey={animationKey}
-          />
-        </div>
-
-        {/* 2b. Transparent Data Scope Banner (ADS-B real totals vs Animated sample + CSV import) */}
-        <TransparencyBanner
-          celebrity={celebrity}
-          yearFilter={yearFilter}
-          mappedFlightsCount={flights.length}
-          adsbSummary={activeAdsbSummary}
-          dataMode={dataMode}
-          onChangeDataMode={setDataMode}
-          hasImportedFlights={hasImportedFlights}
-          onOpenImportModal={() => setShowImportModal(true)}
-          onResetImportedFlights={handleResetImportedFlights}
-          onOpenMethodology={() => setShowMethodology(true)}
-        />
-
-        {/* 3. Carbon Footprint & French Citizen Comparator */}
-        <CarbonComparison
-          celebrities={allCelebrities}
-          flightsByCelebrity={flightsByCelebrity}
-          importedCelebrityIds={importedCelebrityIds}
-          dataMode={dataMode}
-          celebrity={celebrity}
-          flights={flights}
-          yearFilter={yearFilter}
-          includeNonCo2={includeNonCo2}
-          onSelectYear={handleSelectYear}
-          onSelectCelebrity={handleSelectCelebrity}
-        />
-
-        {/* 4. Detailed Sortable & Filterable Data Table */}
-        <FlightsTable
-          celebrity={celebrity}
-          flights={flights}
-          yearFilter={yearFilter}
-          includeNonCo2={includeNonCo2}
-          adsbSummary={activeAdsbSummary}
-          hasImportedFlights={hasImportedFlights}
-          selectedFlightId={selectedFlightId}
-          onSelectFlight={setSelectedFlightId}
-          onScrollToMap={handleScrollToMap}
-          onOpenImportModal={() => setShowImportModal(true)}
-        />
-
-        {/* Transparent Disclaimer Footer */}
-        <footer className="rounded-2xl border border-slate-800/70 bg-slate-900/40 px-5 py-4 text-xs text-slate-400 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <Info className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" />
-            <p className="leading-relaxed">
-              <strong>JetTrace</strong> — Site 100 % statique hébergé sur Vercel. Empreinte
-              française de référence :{' '}
-              <span className="text-slate-200">8,3 t CO₂eq/an</span> (SDES 2025). Les bilans
-              annuels ADS-B s’appuient sur les observatoires publics (JetSpy, ClimateJets,
-              MyClimate, Yard) ; vos personnalités ajoutées et fichiers CSV/JSON importés sont
-              sauvegardés localement dans votre navigateur.
-            </p>
-          </div>
-          <button
-            onClick={() => setShowMethodology(true)}
-            className="shrink-0 font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-4 cursor-pointer"
-          >
-            Voir les formules
-          </button>
-        </footer>
-      </main>
-
-      <MethodologyModal open={showMethodology} onClose={() => setShowMethodology(false)} />
-      <AddCelebrityModal
-        open={showAddModal}
-        editingCelebrity={editingCelebrity}
-        onClose={() => {
-          setShowAddModal(false);
-          setEditingCelebrity(null);
-        }}
-        onSave={handleSaveCelebrity}
-      />
-      <ImportFlightsModal
-        open={showImportModal}
-        celebrities={allCelebrities}
-        activeCelebrityId={celebrity.id}
-        onClose={() => setShowImportModal(false)}
-        onImportFlights={handleImportFlights}
-      />
-    </div>
+      </Box>
+    </ThemeProvider>
   );
 }
 

@@ -5,17 +5,29 @@ import type { Topology, GeometryCollection } from 'topojson-specification';
 import type { FeatureCollection, GeoJsonObject } from 'geojson';
 import worldAtlas from 'world-atlas/countries-110m.json';
 import {
-  Play,
-  Pause,
-  RotateCcw,
-  FastForward,
-  Crosshair,
-  Eye,
-  Plane,
-  AlertTriangle,
-  Maximize2,
-} from 'lucide-react';
+  Avatar,
+  Box,
+  Button,
+  Chip,
+  Divider,
+  IconButton,
+  Paper,
+  Slider,
+  Stack,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import PauseIcon from '@mui/icons-material/Pause';
+import ReplayIcon from '@mui/icons-material/Replay';
+import FastForwardIcon from '@mui/icons-material/FastForward';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import MyLocationIcon from '@mui/icons-material/MyLocation';
+import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
+import FlightIcon from '@mui/icons-material/Flight';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import type { Celebrity, Flight, YearFilter } from '../types';
+import type { ThemeMode } from '../theme';
 import { getGreatCircleSegments, getPlaneStateOnArc } from '../utils/geo';
 import {
   CARBON_BENCHMARKS,
@@ -31,6 +43,7 @@ interface FlightMapProps {
   flights: Flight[];
   yearFilter: YearFilter;
   includeNonCo2: boolean;
+  themeMode: ThemeMode;
   selectedFlightId: string | null;
   onSelectFlight: (flightId: string | null) => void;
   animationKey: number;
@@ -38,7 +51,9 @@ interface FlightMapProps {
 
 const SPEEDS = [1, 2, 4, 8];
 
-function createPlaneDivIcon(color: string, bearing: number): L.DivIcon {
+function createPlaneDivIcon(color: string, bearing: number, isDark: boolean): L.DivIcon {
+  const fill = isDark ? '#ffffff' : '#0f172a';
+  const stroke = isDark ? color : '#ffffff';
   const html = `
     <div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;--jet-color:${color};">
       <svg
@@ -46,10 +61,10 @@ function createPlaneDivIcon(color: string, bearing: number): L.DivIcon {
         width="26"
         height="26"
         viewBox="0 0 24 24"
-        fill="#ffffff"
+        fill="${fill}"
         style="transform: rotate(${bearing.toFixed(1)}deg);"
       >
-        <path d="M12 2L14.2 9.2L21 12.2V14.2L14.2 12.6L13.8 18.2L16.5 20V21.5L12 20.3L7.5 21.5V20L10.2 18.2L9.8 12.6L3 14.2V12.2L9.8 9.2L12 2Z" stroke="${color}" stroke-width="0.7"/>
+        <path d="M12 2L14.2 9.2L21 12.2V14.2L14.2 12.6L13.8 18.2L16.5 20V21.5L12 20.3L7.5 21.5V20L10.2 18.2L9.8 12.6L3 14.2V12.2L9.8 9.2L12 2Z" stroke="${stroke}" stroke-width="0.9"/>
       </svg>
     </div>
   `;
@@ -66,28 +81,33 @@ export const FlightMap: React.FC<FlightMapProps> = ({
   flights,
   yearFilter,
   includeNonCo2,
+  themeMode,
   selectedFlightId,
   onSelectFlight,
   animationKey,
 }) => {
+  const isDark = themeMode === 'dark';
+
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const countriesLayerRef = useRef<L.GeoJSON | null>(null);
+  const graticuleGroupRef = useRef<L.LayerGroup | null>(null);
   const completedGroupRef = useRef<L.LayerGroup | null>(null);
   const activeTrailGroupRef = useRef<L.LayerGroup | null>(null);
   const highlightGroupRef = useRef<L.LayerGroup | null>(null);
   const airportsGroupRef = useRef<L.LayerGroup | null>(null);
   const planeMarkerRef = useRef<L.Marker | null>(null);
 
-  // Animation state
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState<number>(2);
   const [followPlane, setFollowPlane] = useState(false);
-  const [progress, setProgress] = useState(0); // [0, flights.length]
+  const [progress, setProgress] = useState(0);
 
   const progressRef = useRef(0);
   const isPlayingRef = useRef(true);
   const speedRef = useRef(speed);
   const followPlaneRef = useRef(followPlane);
+  const isDarkRef = useRef(isDark);
   const lastRenderedCompletedCountRef = useRef(-1);
 
   useEffect(() => {
@@ -102,12 +122,14 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     followPlaneRef.current = followPlane;
   }, [followPlane]);
 
-  // Precompute full geodesic arcs for all flights
+  useEffect(() => {
+    isDarkRef.current = isDark;
+  }, [isDark]);
+
   const flightArcs = useMemo(() => {
     return flights.map((f) => getGreatCircleSegments(f.from, f.to, 56, 1));
   }, [flights]);
 
-  // Initialize Leaflet map once
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
@@ -129,46 +151,13 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     map.attributionControl.setPrefix('');
     map.attributionControl.addAttribution('Carte vectorielle : Natural Earth · JetTrace');
 
-    // Dedicated bottom pane for vector continents & radar graticule
     const basemapPane = map.createPane('basemapPane');
     basemapPane.style.zIndex = '200';
     basemapPane.style.pointerEvents = 'none';
 
-    // Subtle aviation radar graticule (lat/lng grid lines)
     const graticuleGroup = L.layerGroup().addTo(map);
-    for (let lat = -60; lat <= 60; lat += 30) {
-      L.polyline(
-        [
-          [lat, -180],
-          [lat, 180],
-        ],
-        {
-          pane: 'basemapPane',
-          color: lat === 0 ? '#38bdf8' : '#64748b',
-          weight: lat === 0 ? 0.9 : 0.55,
-          opacity: lat === 0 ? 0.16 : 0.1,
-          dashArray: lat === 0 ? '4 6' : undefined,
-          interactive: false,
-        }
-      ).addTo(graticuleGroup);
-    }
-    for (let lng = -180; lng <= 180; lng += 30) {
-      L.polyline(
-        [
-          [-78, lng],
-          [82, lng],
-        ],
-        {
-          pane: 'basemapPane',
-          color: '#64748b',
-          weight: 0.55,
-          opacity: 0.1,
-          interactive: false,
-        }
-      ).addTo(graticuleGroup);
-    }
+    graticuleGroupRef.current = graticuleGroup;
 
-    // Crisp vector world landmasses from Natural Earth (100% offline / zero API key)
     const topology = worldAtlas as unknown as Topology<{
       countries: GeometryCollection;
     }>;
@@ -177,16 +166,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
       topology.objects.countries
     ) as unknown as FeatureCollection;
 
-    L.geoJSON(countriesGeo as GeoJsonObject, {
+    countriesLayerRef.current = L.geoJSON(countriesGeo as GeoJsonObject, {
       pane: 'basemapPane',
       interactive: false,
-      style: {
-        fillColor: '#121f38',
-        fillOpacity: 0.95,
-        color: '#283e66',
-        weight: 0.85,
-        opacity: 0.9,
-      },
     }).addTo(map);
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -204,7 +186,58 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     };
   }, []);
 
-  // Helper to fit map bounds nicely around current flights
+  useEffect(() => {
+    const map = mapRef.current;
+    const graticuleGroup = graticuleGroupRef.current;
+    const countriesLayer = countriesLayerRef.current;
+    if (!map || !graticuleGroup || !countriesLayer) return;
+
+    const container = map.getContainer();
+    container.classList.toggle('mui-map-dark', isDark);
+    container.classList.toggle('mui-map-light', !isDark);
+
+    countriesLayer.setStyle({
+      fillColor: isDark ? '#1a263e' : '#f8fafc',
+      fillOpacity: 0.96,
+      color: isDark ? '#2e446b' : '#cbd5e1',
+      weight: 0.85,
+      opacity: 0.95,
+    });
+
+    graticuleGroup.clearLayers();
+    for (let lat = -60; lat <= 60; lat += 30) {
+      L.polyline(
+        [
+          [lat, -180],
+          [lat, 180],
+        ],
+        {
+          pane: 'basemapPane',
+          color: lat === 0 ? (isDark ? '#38bdf8' : '#1976d2') : isDark ? '#64748b' : '#94a3b8',
+          weight: lat === 0 ? 0.9 : 0.55,
+          opacity: lat === 0 ? 0.22 : isDark ? 0.12 : 0.24,
+          dashArray: lat === 0 ? '4 6' : undefined,
+          interactive: false,
+        }
+      ).addTo(graticuleGroup);
+    }
+    for (let lng = -180; lng <= 180; lng += 30) {
+      L.polyline(
+        [
+          [-78, lng],
+          [82, lng],
+        ],
+        {
+          pane: 'basemapPane',
+          color: isDark ? '#64748b' : '#94a3b8',
+          weight: 0.55,
+          opacity: isDark ? 0.12 : 0.24,
+          interactive: false,
+        }
+      ).addTo(graticuleGroup);
+    }
+  }, [isDark]);
+
   const fitMapToFlights = () => {
     const map = mapRef.current;
     if (!map || flights.length === 0) return;
@@ -218,7 +251,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     }
   };
 
-  // Reset & auto-launch animation whenever star, year, or animationKey changes
   useEffect(() => {
     progressRef.current = 0;
     lastRenderedCompletedCountRef.current = -1;
@@ -238,7 +270,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [celebrity.id, yearFilter, animationKey]);
 
-  // Render completed arcs + airport beacons whenever completed count changes
   const renderCompletedAndAirports = (completedCount: number) => {
     const completedGroup = completedGroupRef.current;
     const airportsGroup = airportsGroupRef.current;
@@ -253,32 +284,30 @@ export const FlightMap: React.FC<FlightMapProps> = ({
       const f = flights[i];
       const segments = flightArcs[i];
       const isSelected = f.id === selectedFlightId;
-      const strokeColor = f.isUltraShort ? '#fb7185' : celebrity.accentColor;
+      const strokeColor = f.isUltraShort ? '#d32f2f' : celebrity.accentColor;
 
       segments.forEach((seg) => {
-        // Subtle glow under-stroke
         L.polyline(seg, {
           color: strokeColor,
           weight: isSelected ? 6 : 4,
-          opacity: isSelected ? 0.45 : 0.16,
+          opacity: isSelected ? 0.35 : 0.16,
           interactive: false,
         }).addTo(completedGroup);
 
-        // Crisp core arc
         const line = L.polyline(seg, {
-          color: isSelected ? '#fde047' : strokeColor,
-          weight: isSelected ? 3 : 1.75,
-          opacity: isSelected ? 1 : 0.72,
+          color: isSelected ? '#ed6c02' : strokeColor,
+          weight: isSelected ? 3.2 : 1.9,
+          opacity: isSelected ? 1 : 0.8,
           dashArray: f.isUltraShort ? '4 5' : undefined,
         });
 
         const co2Val = getFlightCo2(f, includeNonCo2);
         line.bindTooltip(
-          `<div class="space-y-0.5">
-            <div class="font-semibold text-white">${f.from.code} → ${f.to.code} <span class="text-slate-400 font-normal">(${formatDateFR(f.date)})</span></div>
-            <div class="text-slate-300">${f.from.city} → ${f.to.city}</div>
-            <div class="text-xs text-sky-300 font-mono">${formatNumberFR(f.distanceKm)} km · ${formatDuration(f.durationMin)} · ${formatNumberFR(co2Val, 1)} t CO₂</div>
-            <div class="text-[11px] text-slate-400 italic">${f.note}</div>
+          `<div>
+            <div style="font-weight:700">${f.from.code} → ${f.to.code} <span style="opacity:0.75;font-weight:400">(${formatDateFR(f.date)})</span></div>
+            <div style="opacity:0.9">${f.from.city} → ${f.to.city}</div>
+            <div style="color:#90caf9;font-family:Roboto Mono,monospace;font-size:11px;margin-top:2px">${formatNumberFR(f.distanceKm)} km · ${formatDuration(f.durationMin)} · ${formatNumberFR(co2Val, 1)} t CO₂</div>
+            <div style="opacity:0.75;font-size:11px;font-style:italic">${f.note}</div>
           </div>`,
           { sticky: true, className: 'jettrace-tooltip', direction: 'top' }
         );
@@ -296,7 +325,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
       airportVisits.set(f.to.code, { airport: f.to, count: (prevTo?.count ?? 0) + 1 });
     }
 
-    // Also show departure airport of currently flying leg
     if (completedCount < flights.length) {
       const activeFlight = flights[completedCount];
       if (!airportVisits.has(activeFlight.from.code)) {
@@ -305,20 +333,20 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     }
 
     airportVisits.forEach(({ airport, count }) => {
-      const radius = Math.min(7.5, 3 + Math.sqrt(count) * 1.4);
+      const radius = Math.min(7.5, 3.2 + Math.sqrt(count) * 1.3);
       const marker = L.circleMarker([airport.lat, airport.lng], {
         radius,
-        color: '#ffffff',
+        color: isDarkRef.current ? '#ffffff' : '#0f172a',
         weight: 1.2,
         fillColor: celebrity.accentColor,
-        fillOpacity: 0.9,
+        fillOpacity: 0.92,
       });
 
       marker.bindTooltip(
         `<div>
-          <div class="font-semibold text-white">${airport.code} — ${airport.city}</div>
-          <div class="text-[11px] text-slate-400">${airport.name} (${airport.country})</div>
-          <div class="text-[11px] text-sky-300 mt-0.5">${count} mouvement${count > 1 ? 's' : ''} observé${count > 1 ? 's' : ''}</div>
+          <div style="font-weight:700">${airport.code} — ${airport.city}</div>
+          <div style="opacity:0.8;font-size:11px">${airport.name} (${airport.country})</div>
+          <div style="color:#90caf9;font-size:11px;margin-top:2px">${count} mouvement${count > 1 ? 's' : ''} observé${count > 1 ? 's' : ''}</div>
         </div>`,
         { className: 'jettrace-tooltip', direction: 'top', offset: [0, -6] }
       );
@@ -326,15 +354,13 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     });
   };
 
-  // Re-render completed layer if includeNonCo2 or selectedFlightId changes
   useEffect(() => {
     const completedCount = Math.min(flights.length, Math.floor(progressRef.current));
     renderCompletedAndAirports(completedCount);
     lastRenderedCompletedCountRef.current = completedCount;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [includeNonCo2, selectedFlightId, flights, celebrity.accentColor]);
+  }, [includeNonCo2, selectedFlightId, flights, celebrity.accentColor, isDark]);
 
-  // Highlight selected flight explicitly
   useEffect(() => {
     const hlGroup = highlightGroupRef.current;
     const map = mapRef.current;
@@ -351,14 +377,14 @@ export const FlightMap: React.FC<FlightMapProps> = ({
 
     segments.forEach((seg) => {
       L.polyline(seg, {
-        color: '#fde047',
+        color: '#ed6c02',
         weight: 7,
-        opacity: 0.35,
+        opacity: 0.32,
         interactive: false,
       }).addTo(hlGroup);
       L.polyline(seg, {
-        color: '#fef08a',
-        weight: 3,
+        color: '#ff9800',
+        weight: 3.2,
         opacity: 1,
         interactive: false,
       }).addTo(hlGroup);
@@ -367,16 +393,15 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     [f.from, f.to].forEach((ap) => {
       L.circleMarker([ap.lat, ap.lng], {
         radius: 9,
-        color: '#fde047',
+        color: '#ed6c02',
         weight: 2,
-        fillColor: '#fde047',
+        fillColor: '#ff9800',
         fillOpacity: 0.35,
         interactive: false,
       }).addTo(hlGroup);
     });
   }, [selectedFlightId, flights, flightArcs]);
 
-  // Helper to paint the current frame for any progress value
   const paintFrame = (p: number) => {
     const map = mapRef.current;
     const activeTrailGroup = activeTrailGroupRef.current;
@@ -393,7 +418,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     activeTrailGroup.clearLayers();
 
     if (completedCount >= flights.length) {
-      // Finished all flights — remove flying plane
       if (planeMarkerRef.current) {
         map.removeLayer(planeMarkerRef.current);
         planeMarkerRef.current = null;
@@ -404,33 +428,31 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     const activeFlight = flights[completedCount];
     const legT = clamped - completedCount;
 
-    // Draw partial active glowing trail
     const trailSegments = getGreatCircleSegments(
       activeFlight.from,
       activeFlight.to,
       44,
       Math.max(0.01, legT)
     );
-    const activeColor = activeFlight.isUltraShort ? '#fb7185' : '#38bdf8';
+    const activeColor = activeFlight.isUltraShort ? '#d32f2f' : '#1976d2';
 
     trailSegments.forEach((seg) => {
       L.polyline(seg, {
         color: activeColor,
         weight: 6,
-        opacity: 0.32,
+        opacity: 0.3,
         interactive: false,
       }).addTo(activeTrailGroup);
       L.polyline(seg, {
-        color: '#ffffff',
-        weight: 2.2,
+        color: isDarkRef.current ? '#ffffff' : activeColor,
+        weight: 2.4,
         opacity: 0.95,
         interactive: false,
       }).addTo(activeTrailGroup);
     });
 
-    // Update animated jet icon
     const { lat, lng, bearing } = getPlaneStateOnArc(activeFlight.from, activeFlight.to, legT);
-    const icon = createPlaneDivIcon(activeColor, bearing);
+    const icon = createPlaneDivIcon(activeColor, bearing, isDarkRef.current);
 
     if (!planeMarkerRef.current) {
       planeMarkerRef.current = L.marker([lat, lng], {
@@ -448,7 +470,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     }
   };
 
-  // Main requestAnimationFrame loop
   useEffect(() => {
     let rafId: number;
     let lastTs = performance.now();
@@ -463,7 +484,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
         const currentIdx = Math.max(0, Math.min(flights.length - 1, Math.floor(clampedProg)));
         const activeFlight = flights[currentIdx];
         if (activeFlight) {
-          // Scale leg duration naturally with distance, slightly faster when viewing 5-year span
           const multiYearFactor = yearFilter === 'all' ? 0.58 : 1;
           const legDurationSec =
             (0.95 + Math.min(1.4, activeFlight.distanceKm / 9000)) * multiYearFactor;
@@ -475,7 +495,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
           );
           paintFrame(progressRef.current);
 
-          // Sync React HUD state at ~24fps to avoid excessive React re-renders while map stays 60fps
           if (now - lastReactSync > 42 || progressRef.current >= flights.length) {
             setProgress(progressRef.current);
             lastReactSync = now;
@@ -497,7 +516,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flights, yearFilter, celebrity.accentColor]);
 
-  // Derived HUD metrics computed smoothly from `progress`
   const liveStats = useMemo(() => {
     if (flights.length === 0) {
       return {
@@ -594,287 +612,405 @@ export const FlightMap: React.FC<FlightMapProps> = ({
   const isFinished = progress >= flights.length && flights.length > 0;
 
   return (
-    <section className="relative rounded-2xl border border-slate-800/90 bg-[#080d19] shadow-2xl shadow-black/50 overflow-hidden">
+    <Paper elevation={2} sx={{ borderRadius: 3, overflow: 'hidden' }}>
       {/* Map Canvas Container */}
-      <div className="relative h-[500px] sm:h-[560px] lg:h-[600px] w-full">
-        <div ref={mapContainerRef} className="h-full w-full z-0" />
+      <Box sx={{ position: 'relative', height: { xs: 480, sm: 540, lg: 580 }, width: '100%' }}>
+        <Box ref={mapContainerRef} sx={{ height: '100%', width: '100%', zIndex: 0 }} />
 
-        {/* Subtle radial edge vignette */}
-        <div className="pointer-events-none absolute inset-0 z-[400] shadow-[inset_0_0_90px_rgba(6,10,19,0.7)]" />
-
-        {/* TOP-LEFT HUD: Star & Aircraft Info */}
-        <div className="pointer-events-auto absolute top-3.5 left-3.5 z-[500] max-w-[calc(100%-28px)] sm:max-w-sm">
-          <div className="rounded-xl border border-slate-700/60 bg-[#080d1a]/88 px-3.5 py-2.5 backdrop-blur-md shadow-xl">
-            <div className="flex items-center gap-2.5">
-              <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white shadow-inner"
-                style={{
-                  background: `linear-gradient(135deg, ${celebrity.accentColor}, #0f172a)`,
-                }}
-              >
-                {celebrity.initials}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="truncate font-display text-sm sm:text-base font-bold text-white">
-                    {celebrity.name}
-                  </h2>
-                  <span className="rounded-full bg-slate-800/90 px-2 py-0.5 font-mono-num text-[11px] font-semibold text-sky-300 border border-sky-500/30">
-                    {yearFilter === 'all' ? '2022–2026' : yearFilter}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
-                  <Plane className="h-3 w-3 text-slate-400 shrink-0" />
-                  <span className="truncate">{celebrity.aircraft.model}</span>
-                  <span className="text-slate-600">·</span>
-                  <span className="font-mono-num text-slate-300">{celebrity.aircraft.tailNumber}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* TOP-LEFT HUD: Star & Aircraft Card */}
+        <Paper
+          elevation={4}
+          sx={{
+            position: 'absolute',
+            top: 14,
+            left: 14,
+            zIndex: 500,
+            px: 1.75,
+            py: 1.25,
+            maxWidth: { xs: 'calc(100% - 28px)', sm: 370 },
+            backdropFilter: 'blur(8px)',
+            bgcolor: isDark ? 'rgba(30, 30, 30, 0.9)' : 'rgba(255, 255, 255, 0.92)',
+          }}
+        >
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+            <Avatar
+              sx={{
+                width: 38,
+                height: 38,
+                bgcolor: celebrity.accentColor,
+                fontSize: 13,
+                fontWeight: 700,
+              }}
+            >
+              {celebrity.initials}
+            </Avatar>
+            <Box sx={{ minWidth: 0 }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Typography variant="subtitle1" noWrap sx={{ fontWeight: 700 }}>
+                  {celebrity.name}
+                </Typography>
+                <Chip
+                  label={yearFilter === 'all' ? '2022–2026' : yearFilter}
+                  size="small"
+                  color="primary"
+                  sx={{ height: 20, fontSize: 11, fontFamily: 'Roboto Mono' }}
+                />
+              </Stack>
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary' }}>
+                <FlightIcon sx={{ fontSize: 13 }} />
+                <Typography variant="caption" noWrap>
+                  {celebrity.aircraft.model} ·{' '}
+                  <Box component="span" className="font-mono-num" sx={{ fontWeight: 600 }}>
+                    {celebrity.aircraft.tailNumber}
+                  </Box>
+                </Typography>
+              </Stack>
+            </Box>
+          </Stack>
+        </Paper>
 
         {/* TOP-RIGHT HUD: Live Ticking Counters */}
-        <div className="pointer-events-auto absolute top-3.5 right-3.5 z-[500] hidden md:flex items-center gap-2">
-          <div className="rounded-xl border border-slate-700/60 bg-[#080d1a]/88 px-3.5 py-2 backdrop-blur-md shadow-xl flex items-center gap-4">
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Vols</div>
-              <div className="font-mono-num text-sm font-bold text-white">
-                {Math.min(flights.length, Math.ceil(progress))}
-                <span className="text-slate-500 font-normal"> / {flights.length}</span>
-              </div>
-            </div>
-            <div className="h-7 w-px bg-slate-800" />
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Distance</div>
-              <div className="font-mono-num text-sm font-bold text-sky-300">
-                {formatNumberFR(liveStats.distanceKm)} km
-              </div>
-            </div>
-            <div className="h-7 w-px bg-slate-800" />
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                CO₂ {includeNonCo2 ? 'éq.' : 'direct'}
-              </div>
-              <div className="font-mono-num text-sm font-bold text-amber-400">
-                {formatNumberFR(liveStats.co2Tonnes, 1)} t
-              </div>
-            </div>
-            <div className="h-7 w-px bg-slate-800" />
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Éq. Français</div>
-              <div className="font-mono-num text-sm font-bold text-rose-400">
-                {formatNumberFR(liveStats.frenchYears, 1)} ans
-              </div>
-            </div>
-          </div>
-        </div>
+        <Paper
+          elevation={4}
+          sx={{
+            position: 'absolute',
+            top: 14,
+            right: 14,
+            zIndex: 500,
+            display: { xs: 'none', md: 'flex' },
+            alignItems: 'center',
+            gap: 2,
+            px: 2,
+            py: 1.25,
+            backdropFilter: 'blur(8px)',
+            bgcolor: isDark ? 'rgba(30, 30, 30, 0.9)' : 'rgba(255, 255, 255, 0.92)',
+          }}
+        >
+          <Box>
+            <Typography
+              variant="overline"
+              color="text.secondary"
+              sx={{ fontSize: 10, lineHeight: 1.2, display: 'block' }}
+            >
+              Vols
+            </Typography>
+            <Typography variant="subtitle2" className="font-mono-num" sx={{ fontWeight: 700 }}>
+              {Math.min(flights.length, Math.ceil(progress))}
+              <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>
+                {' '}
+                / {flights.length}
+              </Box>
+            </Typography>
+          </Box>
+          <Divider orientation="vertical" flexItem />
+          <Box>
+            <Typography
+              variant="overline"
+              color="text.secondary"
+              sx={{ fontSize: 10, lineHeight: 1.2, display: 'block' }}
+            >
+              Distance
+            </Typography>
+            <Typography
+              variant="subtitle2"
+              color="primary.main"
+              className="font-mono-num"
+              sx={{ fontWeight: 700 }}
+            >
+              {formatNumberFR(liveStats.distanceKm)} km
+            </Typography>
+          </Box>
+          <Divider orientation="vertical" flexItem />
+          <Box>
+            <Typography
+              variant="overline"
+              color="text.secondary"
+              sx={{ fontSize: 10, lineHeight: 1.2, display: 'block' }}
+            >
+              CO₂ {includeNonCo2 ? 'éq.' : 'direct'}
+            </Typography>
+            <Typography
+              variant="subtitle2"
+              color="warning.main"
+              className="font-mono-num"
+              sx={{ fontWeight: 700 }}
+            >
+              {formatNumberFR(liveStats.co2Tonnes, 1)} t
+            </Typography>
+          </Box>
+          <Divider orientation="vertical" flexItem />
+          <Box>
+            <Typography
+              variant="overline"
+              color="text.secondary"
+              sx={{ fontSize: 10, lineHeight: 1.2, display: 'block' }}
+            >
+              Éq. Français
+            </Typography>
+            <Typography
+              variant="subtitle2"
+              color="error.main"
+              className="font-mono-num"
+              sx={{ fontWeight: 700 }}
+            >
+              {formatNumberFR(liveStats.frenchYears, 1)} ans
+            </Typography>
+          </Box>
+        </Paper>
 
-        {/* EMPTY STATE OVERLAY when a custom star has 0 flights for a specific year */}
+        {/* EMPTY STATE OVERLAY */}
         {flights.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 z-[480] flex items-center justify-center p-4">
-            <div className="rounded-2xl border border-slate-700/70 bg-[#080d1a]/92 px-5 py-4 text-center backdrop-blur-md shadow-2xl max-w-sm">
-              <p className="font-display text-sm font-bold text-white">
+          <Box
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 480,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              p: 2,
+              pointerEvents: 'none',
+            }}
+          >
+            <Paper elevation={6} sx={{ px: 3, py: 2.5, textAlign: 'center', maxWidth: 380 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
                 Aucun vol enregistré pour {celebrity.name} en {yearFilter}
-              </p>
-              <p className="mt-1 text-xs text-slate-400">
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                 Sélectionnez une autre année, cliquez sur « 2022–2026 (Tout) », ou modifiez cette
                 personnalité pour ajouter des trajets.
-              </p>
-            </div>
-          </div>
+              </Typography>
+            </Paper>
+          </Box>
         )}
 
         {/* BOTTOM-LEFT FLOATING CARD: Active or Selected Flight Leg */}
         {focusedFlight && (
-          <div className="pointer-events-auto absolute bottom-4 left-3.5 right-14 sm:right-auto sm:max-w-md z-[500]">
-            <div
-              className={`rounded-xl border px-3.5 py-2.5 backdrop-blur-md shadow-2xl transition-colors ${
-                selectedFlightId
-                  ? 'border-yellow-400/60 bg-[#0b1020]/95'
-                  : 'border-slate-700/60 bg-[#080d1a]/90'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`inline-block h-2 w-2 rounded-full ${
-                      selectedFlightId
-                        ? 'bg-yellow-400'
-                        : isFinished
-                        ? 'bg-emerald-400'
-                        : 'bg-sky-400 animate-pulse'
-                    }`}
+          <Paper
+            elevation={5}
+            sx={{
+              position: 'absolute',
+              bottom: 14,
+              left: 14,
+              right: { xs: 56, sm: 'auto' },
+              maxWidth: { sm: 420 },
+              zIndex: 500,
+              px: 2,
+              py: 1.5,
+              borderLeft: '4px solid',
+              borderLeftColor: selectedFlightId
+                ? 'warning.main'
+                : focusedFlight.isUltraShort
+                ? 'error.main'
+                : 'primary.main',
+              backdropFilter: 'blur(8px)',
+              bgcolor: isDark ? 'rgba(30, 30, 30, 0.92)' : 'rgba(255, 255, 255, 0.95)',
+            }}
+          >
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Typography variant="caption" className="font-mono-num" sx={{ fontWeight: 700 }}>
+                  {formatDateFR(focusedFlight.date)}
+                </Typography>
+                {selectedFlightId && (
+                  <Chip
+                    label="Vol sélectionné"
+                    size="small"
+                    color="warning"
+                    sx={{ height: 18, fontSize: 10 }}
                   />
-                  <span className="font-mono-num font-semibold text-slate-200">
-                    {formatDateFR(focusedFlight.date)}
-                  </span>
-                  {selectedFlightId && (
-                    <span className="rounded bg-yellow-400/15 px-1.5 py-0.5 text-[10px] font-medium text-yellow-300">
-                      Vol sélectionné
-                    </span>
-                  )}
-                </div>
-
-                {focusedFlight.isUltraShort && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-500/40 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
-                    <AlertTriangle className="h-2.5 w-2.5" />
-                    Vol ultra-court
-                  </span>
                 )}
-              </div>
+              </Stack>
 
-              <div className="mt-1 flex items-center gap-2 text-sm font-bold text-white">
-                <span className="font-mono-num text-sky-300">{focusedFlight.from.code}</span>
-                <span className="text-slate-400 font-normal text-xs truncate">
-                  {focusedFlight.from.city}
-                </span>
-                <span className="text-slate-500">→</span>
-                <span className="font-mono-num text-amber-300">{focusedFlight.to.code}</span>
-                <span className="text-slate-400 font-normal text-xs truncate">
-                  {focusedFlight.to.city}
-                </span>
-              </div>
+              {focusedFlight.isUltraShort && (
+                <Chip
+                  icon={<WarningAmberIcon sx={{ fontSize: 13 }} />}
+                  label="Vol ultra-court"
+                  size="small"
+                  color="error"
+                  variant="outlined"
+                  sx={{ height: 20, fontSize: 10 }}
+                />
+              )}
+            </Stack>
 
-              <div className="mt-1 text-xs text-slate-300/90 line-clamp-1">{focusedFlight.note}</div>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mt: 0.5 }}>
+              <Box component="span" className="font-mono-num" sx={{ color: 'primary.main' }}>
+                {focusedFlight.from.code}
+              </Box>{' '}
+              <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}>
+                {focusedFlight.from.city}
+              </Box>{' '}
+              →{' '}
+              <Box component="span" className="font-mono-num" sx={{ color: 'warning.main' }}>
+                {focusedFlight.to.code}
+              </Box>{' '}
+              <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}>
+                {focusedFlight.to.city}
+              </Box>
+            </Typography>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono-num text-slate-400">
-                <span>{formatNumberFR(focusedFlight.distanceKm)} km</span>
-                <span>·</span>
-                <span>{formatDuration(focusedFlight.durationMin)}</span>
-                <span>·</span>
-                <span className="text-amber-300 font-semibold">
-                  {formatNumberFR(getFlightCo2(focusedFlight, includeNonCo2), 1)} t CO₂
-                </span>
-                <span>·</span>
-                <span className="text-rose-300">
-                  ≈ {formatFrenchEquivalent(getFlightCo2(focusedFlight, includeNonCo2))} d’un Français
-                </span>
-              </div>
-            </div>
-          </div>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              noWrap
+              sx={{ display: 'block', mt: 0.25 }}
+            >
+              {focusedFlight.note}
+            </Typography>
+
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              className="font-mono-num"
+              sx={{ flexWrap: 'wrap', mt: 0.75 }}
+            >
+              <Typography variant="caption" color="text.secondary">
+                {formatNumberFR(focusedFlight.distanceKm)} km
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                · {formatDuration(focusedFlight.durationMin)}
+              </Typography>
+              <Typography variant="caption" color="warning.main" sx={{ fontWeight: 700 }}>
+                · {formatNumberFR(getFlightCo2(focusedFlight, includeNonCo2), 1)} t CO₂
+              </Typography>
+              <Typography variant="caption" color="error.main" sx={{ fontWeight: 600 }}>
+                · ≈ {formatFrenchEquivalent(getFlightCo2(focusedFlight, includeNonCo2))} d’un
+                Français
+              </Typography>
+            </Stack>
+          </Paper>
         )}
-      </div>
+      </Box>
+
+      <Divider />
 
       {/* PLAYBACK CONTROL BAR */}
-      <div className="border-t border-slate-800/90 bg-[#0a101f] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Play / Pause */}
-          <button
+      <Box sx={{ px: 2.5, py: 1.5, bgcolor: 'background.paper' }}>
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={isPlaying ? <PauseIcon /> : <PlayArrowIcon />}
             onClick={handleTogglePlay}
-            className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition cursor-pointer shadow-lg shadow-sky-500/20"
           >
-            {isPlaying ? (
-              <>
-                <Pause className="h-3.5 w-3.5 fill-current" />
-                Pause
-              </>
-            ) : (
-              <>
-                <Play className="h-3.5 w-3.5 fill-current" />
-                {isFinished ? 'Relancer' : 'Lecture'}
-              </>
-            )}
-          </button>
+            {isPlaying ? 'Pause' : isFinished ? 'Relancer' : 'Lecture'}
+          </Button>
 
-          {/* Restart */}
-          <button
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<ReplayIcon />}
             onClick={handleRestart}
-            title="Rejouer l'animation depuis le début"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-800/60 px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white transition cursor-pointer"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Rejouer</span>
-          </button>
+            Rejouer
+          </Button>
 
-          {/* Speed Selector */}
-          <button
-            onClick={cycleSpeed}
-            title="Changer la vitesse d'animation"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-800/60 px-2.5 py-2 font-mono-num text-xs font-semibold text-sky-300 hover:bg-slate-800 transition cursor-pointer"
+          <Tooltip title="Changer la vitesse d'animation">
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<FastForwardIcon />}
+              onClick={cycleSpeed}
+              className="font-mono-num"
+            >
+              {speed}×
+            </Button>
+          </Tooltip>
+
+          {/* MUI Slider for timeline */}
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{ alignItems: 'center', flex: 1, minWidth: 180, px: 1 }}
           >
-            <FastForward className="h-3.5 w-3.5" />
-            {speed}×
-          </button>
-
-          {/* Timeline Scrubber */}
-          <div className="flex flex-1 items-center gap-3 min-w-[180px]">
-            <input
-              type="range"
+            <Slider
+              size="small"
               min={0}
               max={Math.max(1, flights.length)}
               step={0.02}
               value={progress}
-              onChange={(e) => handleScrub(parseFloat(e.target.value))}
-              className="timeline-slider w-full"
+              onChange={(_e, val) => handleScrub(Array.isArray(val) ? val[0] : val)}
               aria-label="Chronologie des vols"
             />
-            <span className="shrink-0 font-mono-num text-xs text-slate-400 w-16 text-right">
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              className="font-mono-num"
+              sx={{ minWidth: 46, textAlign: 'right' }}
+            >
               {Math.min(flights.length, Math.floor(progress))}/{flights.length}
-            </span>
-          </div>
+            </Typography>
+          </Stack>
 
-          {/* Action Toggles */}
-          <div className="flex items-center gap-2">
-            <button
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<VisibilityIcon />}
               onClick={handleShowAll}
-              title="Afficher tous les trajets instantanément"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-800/60 px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white transition cursor-pointer"
             >
-              <Eye className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Tout voir</span>
-            </button>
+              Tout voir
+            </Button>
 
-            <button
+            <Button
+              variant={followPlane ? 'contained' : 'outlined'}
+              size="small"
+              color={followPlane ? 'primary' : 'inherit'}
+              startIcon={<MyLocationIcon />}
               onClick={() => setFollowPlane((v) => !v)}
-              title="Suivre automatiquement le jet avec la caméra"
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition cursor-pointer ${
-                followPlane
-                  ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
-                  : 'border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-800'
-              }`}
             >
-              <Crosshair className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Suivre</span>
-            </button>
+              Suivre
+            </Button>
 
-            <button
-              onClick={() => {
-                setFollowPlane(false);
-                fitMapToFlights();
-              }}
-              title="Recentrer sur l'ensemble des trajets"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-800/60 px-2.5 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
+            <Tooltip title="Recentrer sur tous les trajets">
+              <IconButton
+                size="small"
+                onClick={() => {
+                  setFollowPlane(false);
+                  fitMapToFlights();
+                }}
+              >
+                <CenterFocusStrongIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+        </Stack>
 
-        {/* Legend Row */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/70 pt-2 text-[11px] text-slate-400">
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="inline-block h-0.5 w-4 rounded"
-                style={{ backgroundColor: celebrity.accentColor }}
-              />
-              Trajet moyen / long-courrier
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-rose-400" />
-              Vol ultra-court (&lt; 500 km)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2 w-2 rounded-full bg-yellow-300" />
-              Trajet sélectionné (cliquez sur une courbe ou ligne du tableau)
-            </span>
-          </div>
-          <div className="text-slate-500">
+        <Divider sx={{ my: 1.25 }} />
+
+        <Stack
+          direction="row"
+          spacing={1.5}
+          useFlexGap
+          sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
+        >
+          <Stack direction="row" spacing={2.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+              <Box sx={{ width: 16, height: 3, borderRadius: 1, bgcolor: celebrity.accentColor }} />
+              <Typography variant="caption" color="text.secondary">
+                Trajet moyen / long-courrier
+              </Typography>
+            </Stack>
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+              <Box sx={{ width: 16, height: 0, borderTop: '2px dashed #d32f2f' }} />
+              <Typography variant="caption" color="text.secondary">
+                Vol ultra-court (&lt; 500 km)
+              </Typography>
+            </Stack>
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'warning.main' }} />
+              <Typography variant="caption" color="text.secondary">
+                Trajet sélectionné (cliquez sur une courbe ou ligne du tableau)
+              </Typography>
+            </Stack>
+          </Stack>
+          <Typography variant="caption" color="text.disabled">
             Astuce : survolez ou cliquez un trajet sur la carte pour ses détails
-          </div>
-        </div>
-      </div>
-    </section>
+          </Typography>
+        </Stack>
+      </Box>
+    </Paper>
   );
 };

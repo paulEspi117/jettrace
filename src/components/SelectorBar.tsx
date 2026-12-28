@@ -1,5 +1,25 @@
 import React from 'react';
-import { Calendar, Plane, Sparkles, UserPlus, Pencil, Trash2 } from 'lucide-react';
+import {
+  Avatar,
+  Box,
+  Button,
+  Card,
+  Chip,
+  Divider,
+  IconButton,
+  Paper,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import FlightIcon from '@mui/icons-material/Flight';
+import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import type { Celebrity, CelebrityCategory, DataMode, Flight, YearFilter } from '../types';
 import { YEARS } from '../data/celebrities';
 import { getAdsbCo2, getAdsbSummary } from '../data/adsbAnnualStats';
@@ -52,84 +72,106 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
       : celebrities.filter((c) => c.category === categoryFilter);
 
   return (
-    <section className="rounded-2xl border border-slate-800/90 bg-[#0a101f]/90 p-4 sm:p-5 shadow-xl">
-      {/* Row 1: Year selector + Category filter */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-800/80">
-        {/* Year selector */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">
-            <Calendar className="h-3.5 w-3.5 text-sky-400" />
-            Année :
-          </div>
-          <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-900/90 p-1 border border-slate-800">
-            {YEARS.map((yr) => {
-              const active = yearFilter === yr;
-              return (
-                <button
-                  key={yr}
-                  onClick={() => onSelectYear(yr as YearFilter)}
-                  className={`rounded-lg px-3 py-1.5 font-mono-num text-xs font-semibold transition cursor-pointer ${
-                    active
-                      ? 'bg-sky-500 text-slate-950 shadow-md shadow-sky-500/25'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                  }`}
-                >
-                  {yr}
-                </button>
-              );
-            })}
-            <button
-              onClick={() => onSelectYear('all')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                yearFilter === 'all'
-                  ? 'bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-md shadow-sky-500/25'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              2022–2026 (Tout)
-            </button>
-          </div>
-        </div>
+    <Paper elevation={1} sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 3 }}>
+      {/* Row 1: Year ToggleButtonGroup + Category Chips */}
+      <Stack
+        direction={{ xs: 'column', lg: 'row' }}
+        spacing={2}
+        sx={{
+          justifyContent: 'space-between',
+          alignItems: { xs: 'flex-start', lg: 'center' },
+          pb: 2,
+        }}
+      >
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+            <CalendarMonthIcon fontSize="small" color="primary" />
+            <Typography variant="subtitle2" color="text.secondary" sx={{ fontWeight: 600 }}>
+              Année :
+            </Typography>
+          </Stack>
 
-        {/* Category Filter */}
-        <div className="flex flex-wrap items-center gap-1.5">
+          <ToggleButtonGroup
+            value={yearFilter}
+            exclusive
+            size="small"
+            color="primary"
+            onChange={(_e, val) => {
+              if (val !== null) onSelectYear(val as YearFilter);
+            }}
+            sx={{ flexWrap: 'wrap' }}
+          >
+            {YEARS.map((yr) => (
+              <ToggleButton key={yr} value={yr} sx={{ px: 1.75, fontFamily: 'Roboto Mono' }}>
+                {yr}
+              </ToggleButton>
+            ))}
+            <ToggleButton value="all" sx={{ px: 1.75, fontWeight: 600 }}>
+              2022–2026 (Tout)
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
+
+        <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
           {CATEGORIES.map((cat) => {
             const active = categoryFilter === cat;
             return (
-              <button
+              <Chip
                 key={cat}
+                label={cat}
+                size="small"
+                color={active ? 'primary' : 'default'}
+                variant={active ? 'filled' : 'outlined'}
                 onClick={() => onSelectCategory(cat)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer border ${
-                  active
-                    ? 'border-sky-400/60 bg-sky-500/15 text-sky-200'
-                    : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                }`}
-              >
-                {cat}
-              </button>
+              />
             );
           })}
-        </div>
-      </div>
+        </Stack>
+      </Stack>
+
+      <Divider />
 
       {/* Row 2: Celebrity Cards Grid */}
-      <div className="mt-4">
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-300">
-            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-            Sélectionnez une personnalité pour lancer l’animation des vols ({filteredCelebrities.length}) :
-          </span>
-          <button
-            type="button"
-            onClick={onOpenAddModal}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 hover:text-white transition cursor-pointer"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            Ajouter une personnalité
-          </button>
-        </div>
+      <Box sx={{ mt: 2 }}>
+        <Stack
+          direction="row"
+          spacing={1.5}
+          useFlexGap
+          sx={{
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            mb: 1.75,
+          }}
+        >
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+            <AutoAwesomeIcon fontSize="small" color="warning" />
+            <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+              Sélectionnez une personnalité pour lancer l’animation des vols ({filteredCelebrities.length}) :
+            </Typography>
+          </Stack>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<PersonAddIcon />}
+            onClick={onOpenAddModal}
+          >
+            Ajouter une personnalité
+          </Button>
+        </Stack>
+
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: 'repeat(2, minmax(0, 1fr))',
+              sm: 'repeat(3, minmax(0, 1fr))',
+              lg: 'repeat(5, minmax(0, 1fr))',
+            },
+            gap: 1.5,
+          }}
+        >
           {filteredCelebrities.map((celeb) => {
             const isSelected = celeb.id === selectedCelebrityId;
             const isImported = importedCelebrityIds.has(celeb.id);
@@ -146,8 +188,10 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
               : celebFlights.reduce((acc, f) => acc + getFlightCo2(f, includeNonCo2), 0);
 
             return (
-              <div
+              <Card
                 key={celeb.id}
+                variant={isSelected ? 'elevation' : 'outlined'}
+                elevation={isSelected ? 3 : 0}
                 role="button"
                 tabIndex={0}
                 onClick={() => onSelectCelebrity(celeb.id)}
@@ -157,88 +201,126 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
                     onSelectCelebrity(celeb.id);
                   }
                 }}
-                className={`group relative flex flex-col justify-between rounded-xl border p-3 text-left transition-all cursor-pointer ${
-                  isSelected
-                    ? 'border-sky-400/80 bg-slate-800/80 shadow-lg shadow-sky-500/10 ring-1 ring-sky-400/40'
-                    : 'border-slate-800/90 bg-slate-900/60 hover:border-slate-700 hover:bg-slate-800/50'
-                }`}
+                sx={{
+                  p: 1.5,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  transition: 'all 0.18s ease',
+                  border: '2px solid',
+                  borderColor: isSelected ? 'primary.main' : 'divider',
+                  bgcolor: isSelected ? 'action.selected' : 'background.paper',
+                  '&:hover': {
+                    borderColor: 'primary.light',
+                    transform: 'translateY(-1px)',
+                  },
+                }}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white shadow"
-                      style={{
-                        background: `linear-gradient(135deg, ${celeb.accentColor}, #1e293b)`,
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}
+                >
+                  <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <Avatar
+                      sx={{
+                        width: 34,
+                        height: 34,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        bgcolor: celeb.accentColor,
+                        color: '#ffffff',
                       }}
                     >
                       {celeb.initials}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate font-display text-xs sm:text-sm font-bold text-white group-hover:text-sky-200 transition">
+                    </Avatar>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="subtitle2" noWrap sx={{ fontWeight: 700 }}>
                         {celeb.name}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                        <span className="truncate">{celeb.category}</span>
+                      </Typography>
+                      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                        <Typography variant="caption" color="text.secondary" noWrap>
+                          {celeb.category}
+                        </Typography>
                         {celeb.isCustom && (
-                          <span className="shrink-0 rounded bg-sky-500/20 px-1 py-0.2 text-[9px] font-semibold text-sky-300 border border-sky-500/30">
-                            Perso
-                          </span>
+                          <Chip
+                            label="Perso"
+                            size="small"
+                            color="primary"
+                            variant="outlined"
+                            sx={{ height: 16, fontSize: 10, '& .MuiChip-label': { px: 0.6 } }}
+                          />
                         )}
                         {isImported && !celeb.isCustom && (
-                          <span className="shrink-0 rounded bg-emerald-500/20 px-1 py-0.2 text-[9px] font-semibold text-emerald-300 border border-emerald-500/30">
-                            CSV
-                          </span>
+                          <Chip
+                            label="CSV"
+                            size="small"
+                            color="success"
+                            variant="outlined"
+                            sx={{ height: 16, fontSize: 10, '& .MuiChip-label': { px: 0.6 } }}
+                          />
                         )}
-                      </div>
-                    </div>
-                  </div>
+                      </Stack>
+                    </Box>
+                  </Stack>
 
-                  {celeb.isCustom ? (
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button
-                        type="button"
-                        title="Modifier cette personnalité"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditCelebrity(celeb);
-                        }}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-sky-300 transition cursor-pointer"
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Supprimer cette personnalité"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteCelebrity(celeb.id);
-                        }}
-                        className="rounded p-1 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 transition cursor-pointer"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ) : (
-                    isSelected && (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8] mt-1" />
-                    )
+                  {celeb.isCustom && (
+                    <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
+                      <Tooltip title="Modifier cette personnalité">
+                        <IconButton
+                          size="small"
+                          aria-label="Modifier cette personnalité"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditCelebrity(celeb);
+                          }}
+                          sx={{ p: 0.4 }}
+                        >
+                          <EditIcon sx={{ fontSize: 15 }} />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Supprimer cette personnalité">
+                        <IconButton
+                          size="small"
+                          color="error"
+                          aria-label="Supprimer cette personnalité"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteCelebrity(celeb.id);
+                          }}
+                          sx={{ p: 0.4 }}
+                        >
+                          <DeleteOutlineIcon sx={{ fontSize: 15 }} />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
                   )}
-                </div>
+                </Stack>
 
-                <div className="mt-2.5 flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px]">
-                  <span className="inline-flex items-center gap-1 text-slate-400 font-mono-num">
-                    <Plane className="h-2.5 w-2.5" />
-                    {adsb ? `~${displayFlightsCount}` : displayFlightsCount} vols
-                  </span>
-                  <span className="font-mono-num font-semibold text-amber-300">
+                <Divider sx={{ my: 1 }} />
+
+                <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary' }}>
+                    <FlightIcon sx={{ fontSize: 13 }} />
+                    <Typography variant="caption" className="font-mono-num">
+                      {adsb ? `~${displayFlightsCount}` : displayFlightsCount} vols
+                    </Typography>
+                  </Stack>
+                  <Typography
+                    variant="caption"
+                    color="warning.main"
+                    className="font-mono-num"
+                    sx={{ fontWeight: 700 }}
+                  >
                     {formatNumberFR(totalCo2, 0)} t
-                  </span>
-                </div>
-              </div>
+                  </Typography>
+                </Stack>
+              </Card>
             );
           })}
-        </div>
-      </div>
-    </section>
+        </Box>
+      </Box>
+    </Paper>
   );
 };

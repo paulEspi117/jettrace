@@ -1,13 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Search,
-  ArrowUpDown,
-  Download,
-  Upload,
-  AlertTriangle,
-  MapPin,
-  ArrowRight,
-} from 'lucide-react';
+  Box,
+  Button,
+  Chip,
+  Divider,
+  InputAdornment,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TableSortLabel,
+  TextField,
+  Typography,
+} from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import DownloadIcon from '@mui/icons-material/Download';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import PlaceIcon from '@mui/icons-material/Place';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import type { AdsbYearSummary, Celebrity, Flight, YearFilter } from '../types';
 import {
   formatDateFR,
@@ -48,7 +63,7 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
   const [query, setQuery] = useState('');
   const [distanceFilter, setDistanceFilter] = useState<DistanceFilter>('all');
   const [sortKey, setSortKey] = useState<SortKey>('date');
-  const [sortAsc, setSortAsc] = useState(false); // Most recent first by default
+  const [sortAsc, setSortAsc] = useState(false);
 
   const counts = useMemo(() => {
     return {
@@ -64,8 +79,7 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
 
     const filtered = flights.filter((f) => {
       if (distanceFilter === 'short' && f.distanceKm >= 500) return false;
-      if (distanceFilter === 'medium' && (f.distanceKm < 500 || f.distanceKm > 4000))
-        return false;
+      if (distanceFilter === 'medium' && (f.distanceKm < 500 || f.distanceKm > 4000)) return false;
       if (distanceFilter === 'long' && f.distanceKm <= 4000) return false;
 
       if (!q) return true;
@@ -134,224 +148,275 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const SortButton: React.FC<{ column: SortKey; label: string; alignRight?: boolean }> = ({
-    column,
-    label,
-    alignRight,
-  }) => (
-    <button
-      onClick={() => handleSort(column)}
-      className={`inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider transition cursor-pointer ${
-        sortKey === column ? 'text-sky-300' : 'text-slate-400 hover:text-slate-200'
-      } ${alignRight ? 'ml-auto' : ''}`}
-    >
-      {label}
-      <ArrowUpDown className="h-3 w-3 opacity-70" />
-    </button>
-  );
-
   return (
-    <section className="rounded-2xl border border-slate-800/90 bg-[#0a101f] shadow-xl overflow-hidden">
-      {/* Table Header & Controls */}
-      <div className="p-5 border-b border-slate-800/80 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h3 className="font-display text-lg font-bold text-white">
+    <Paper elevation={1} sx={{ borderRadius: 3, overflow: 'hidden' }}>
+      {/* Header & Controls */}
+      <Box sx={{ p: 2.5 }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={2}
+          sx={{
+            justifyContent: 'space-between',
+            alignItems: { xs: 'flex-start', sm: 'center' },
+          }}
+        >
+          <Box>
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>
               Journal détaillé des trajets — {celebrity.name} (
               {yearFilter === 'all' ? '2022–2026' : yearFilter})
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
               {adsbSummary && !celebrity.isCustom && !hasImportedFlights
                 ? `${flights.length} trajets majeurs illustrés ci-dessous (sur ~${formatNumberFR(adsbSummary.flights)} vols ADS-B recensés). Cliquez sur un vol pour le mettre en évidence sur la carte.`
                 : 'Cliquez sur un trajet pour le mettre en évidence sur la carte animée ci-dessus.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            <button
+            </Typography>
+          </Box>
+
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<UploadFileIcon />}
               onClick={onOpenImportModal}
-              className="inline-flex items-center gap-2 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 hover:text-white transition cursor-pointer"
             >
-              <Upload className="h-3.5 w-3.5 text-sky-400" />
               Importer CSV / JSON
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<DownloadIcon />}
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/70 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5 text-sky-400" />
               Exporter CSV
-            </button>
-          </div>
-        </div>
+            </Button>
+          </Stack>
+        </Stack>
 
-        {/* Filter bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher une ville, code IATA (LBG, VNY...), ou événement..."
-              className="w-full rounded-xl border border-slate-800 bg-slate-900/80 pl-9 pr-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500/60 focus:outline-none focus:ring-1 focus:ring-sky-500/40"
-            />
-          </div>
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          sx={{
+            justifyContent: 'space-between',
+            alignItems: { xs: 'stretch', md: 'center' },
+            mt: 2,
+          }}
+        >
+          <TextField
+            size="small"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Rechercher une ville, code IATA (LBG, VNY...), ou événement..."
+            sx={{ flex: 1, maxWidth: { md: 440 } }}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" color="action" />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
             {(
               [
-                { id: 'all', label: `Tous (${counts.all})` },
-                { id: 'short', label: `Ultra-courts <500 km (${counts.short})` },
-                { id: 'medium', label: `Moyens (${counts.medium})` },
-                { id: 'long', label: `Long-courriers (${counts.long})` },
+                { id: 'all', label: `Tous (${counts.all})`, color: 'primary' },
+                { id: 'short', label: `Ultra-courts <500 km (${counts.short})`, color: 'error' },
+                { id: 'medium', label: `Moyens (${counts.medium})`, color: 'primary' },
+                { id: 'long', label: `Long-courriers (${counts.long})`, color: 'primary' },
               ] as const
             ).map((f) => {
               const active = distanceFilter === f.id;
               return (
-                <button
+                <Chip
                   key={f.id}
+                  label={f.label}
+                  size="small"
+                  color={active ? f.color : 'default'}
+                  variant={active ? 'filled' : 'outlined'}
                   onClick={() => setDistanceFilter(f.id)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer ${
-                    active
-                      ? f.id === 'short'
-                        ? 'border-rose-400/60 bg-rose-500/20 text-rose-200'
-                        : 'border-sky-400/60 bg-sky-500/20 text-sky-200'
-                      : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                  }`}
-                >
-                  {f.label}
-                </button>
+                />
               );
             })}
-          </div>
-        </div>
-      </div>
+          </Stack>
+        </Stack>
+      </Box>
 
-      {/* Responsive Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-slate-800/80 bg-slate-900/50">
-              <th className="py-3 px-4">
-                <SortButton column="date" label="Date" />
-              </th>
-              <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Trajet (Départ → Arrivée)
-              </th>
-              <th className="py-3 px-4 text-right">
-                <SortButton column="distanceKm" label="Distance" alignRight />
-              </th>
-              <th className="py-3 px-4 text-right">
-                <SortButton column="durationMin" label="Durée" alignRight />
-              </th>
-              <th className="py-3 px-4 text-right hidden xl:table-cell">
-                <SortButton column="fuelLiters" label="Kérosène" alignRight />
-              </th>
-              <th className="py-3 px-4 text-right">
-                <SortButton
-                  column="co2"
-                  label={includeNonCo2 ? 'CO₂ éq.' : 'CO₂ direct'}
-                  alignRight
-                />
-              </th>
-              <th className="py-3 px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Éq. Français
-              </th>
-              <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Contexte / Remarque
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800/60 text-xs">
+      <Divider />
+
+      {/* MUI Table */}
+      <TableContainer>
+        <Table size="small" aria-label="Journal détaillé des trajets">
+          <TableHead>
+            <TableRow>
+              <TableCell>
+                <TableSortLabel
+                  active={sortKey === 'date'}
+                  direction={sortKey === 'date' ? (sortAsc ? 'asc' : 'desc') : 'desc'}
+                  onClick={() => handleSort('date')}
+                >
+                  Date
+                </TableSortLabel>
+              </TableCell>
+              <TableCell>Trajet (Départ → Arrivée)</TableCell>
+              <TableCell align="right">
+                <TableSortLabel
+                  active={sortKey === 'distanceKm'}
+                  direction={sortKey === 'distanceKm' ? (sortAsc ? 'asc' : 'desc') : 'desc'}
+                  onClick={() => handleSort('distanceKm')}
+                >
+                  Distance
+                </TableSortLabel>
+              </TableCell>
+              <TableCell align="right">
+                <TableSortLabel
+                  active={sortKey === 'durationMin'}
+                  direction={sortKey === 'durationMin' ? (sortAsc ? 'asc' : 'desc') : 'desc'}
+                  onClick={() => handleSort('durationMin')}
+                >
+                  Durée
+                </TableSortLabel>
+              </TableCell>
+              <TableCell align="right" sx={{ display: { xs: 'none', xl: 'table-cell' } }}>
+                <TableSortLabel
+                  active={sortKey === 'fuelLiters'}
+                  direction={sortKey === 'fuelLiters' ? (sortAsc ? 'asc' : 'desc') : 'desc'}
+                  onClick={() => handleSort('fuelLiters')}
+                >
+                  Kérosène
+                </TableSortLabel>
+              </TableCell>
+              <TableCell align="right">
+                <TableSortLabel
+                  active={sortKey === 'co2'}
+                  direction={sortKey === 'co2' ? (sortAsc ? 'asc' : 'desc') : 'desc'}
+                  onClick={() => handleSort('co2')}
+                >
+                  {includeNonCo2 ? 'CO₂ éq.' : 'CO₂ direct'}
+                </TableSortLabel>
+              </TableCell>
+              <TableCell align="right">Éq. Français</TableCell>
+              <TableCell>Contexte / Remarque</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {filteredAndSorted.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="py-10 text-center text-slate-500">
-                  Aucun vol ne correspond à votre recherche.
-                </td>
-              </tr>
+              <TableRow>
+                <TableCell colSpan={8} align="center" sx={{ py: 5 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Aucun vol ne correspond à votre recherche.
+                  </Typography>
+                </TableCell>
+              </TableRow>
             ) : (
               filteredAndSorted.map((flight) => {
                 const co2 = getFlightCo2(flight, includeNonCo2);
                 const isSelected = flight.id === selectedFlightId;
                 return (
-                  <tr
+                  <TableRow
                     key={flight.id}
+                    hover
+                    selected={isSelected}
                     onClick={() => {
                       onSelectFlight(isSelected ? null : flight.id);
                       if (!isSelected) onScrollToMap();
                     }}
-                    className={`transition cursor-pointer ${
-                      isSelected
-                        ? 'bg-yellow-400/10 hover:bg-yellow-400/15'
-                        : 'hover:bg-slate-800/45'
-                    }`}
+                    sx={{ cursor: 'pointer' }}
                   >
-                    <td className="py-3 px-4 whitespace-nowrap font-mono-num text-slate-300">
-                      <div className="flex items-center gap-2">
-                        {isSelected && (
-                          <MapPin className="h-3.5 w-3.5 text-yellow-300 shrink-0" />
-                        )}
-                        {formatDateFR(flight.date)}
-                      </div>
-                    </td>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }} className="font-mono-num">
+                      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                        {isSelected && <PlaceIcon sx={{ fontSize: 15 }} color="warning" />}
+                        <span>{formatDateFR(flight.date)}</span>
+                      </Stack>
+                    </TableCell>
 
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono-num text-[11px] font-bold text-sky-300">
-                          {flight.from.code}
-                        </span>
-                        <span className="text-slate-300 font-medium">{flight.from.city}</span>
-                        <ArrowRight className="h-3 w-3 text-slate-500 mx-0.5 shrink-0" />
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono-num text-[11px] font-bold text-amber-300">
-                          {flight.to.code}
-                        </span>
-                        <span className="text-slate-300 font-medium">{flight.to.city}</span>
-                      </div>
-                    </td>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                        <Chip
+                          label={flight.from.code}
+                          size="small"
+                          color="primary"
+                          variant="outlined"
+                          sx={{ height: 20, fontSize: 11, fontFamily: 'Roboto Mono', fontWeight: 700 }}
+                        />
+                        <Typography variant="body2">{flight.from.city}</Typography>
+                        <ArrowForwardIcon sx={{ fontSize: 14, color: 'text.disabled' }} />
+                        <Chip
+                          label={flight.to.code}
+                          size="small"
+                          color="warning"
+                          variant="outlined"
+                          sx={{ height: 20, fontSize: 11, fontFamily: 'Roboto Mono', fontWeight: 700 }}
+                        />
+                        <Typography variant="body2">{flight.to.city}</Typography>
+                      </Stack>
+                    </TableCell>
 
-                    <td className="py-3 px-4 text-right whitespace-nowrap font-mono-num text-slate-200">
+                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }} className="font-mono-num">
                       {formatNumberFR(flight.distanceKm)} km
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4 text-right whitespace-nowrap font-mono-num text-slate-400">
+                    <TableCell
+                      align="right"
+                      sx={{ whiteSpace: 'nowrap', color: 'text.secondary' }}
+                      className="font-mono-num"
+                    >
                       {formatDuration(flight.durationMin)}
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4 text-right whitespace-nowrap font-mono-num text-slate-400 hidden xl:table-cell">
+                    <TableCell
+                      align="right"
+                      sx={{
+                        whiteSpace: 'nowrap',
+                        color: 'text.secondary',
+                        display: { xs: 'none', xl: 'table-cell' },
+                      }}
+                      className="font-mono-num"
+                    >
                       {formatNumberFR(flight.fuelLiters)} L
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4 text-right whitespace-nowrap font-mono-num font-bold text-amber-300">
+                    <TableCell
+                      align="right"
+                      sx={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'warning.main' }}
+                      className="font-mono-num"
+                    >
                       {formatNumberFR(co2, 1)} t
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4 text-right whitespace-nowrap font-mono-num text-rose-300 font-medium">
+                    <TableCell
+                      align="right"
+                      sx={{ whiteSpace: 'nowrap', fontWeight: 600, color: 'error.main' }}
+                      className="font-mono-num"
+                    >
                       {formatFrenchEquivalent(co2)}
-                    </td>
+                    </TableCell>
 
-                    <td className="py-3 px-4 max-w-xs">
-                      <div className="flex items-center gap-2">
+                    <TableCell sx={{ maxWidth: 280 }}>
+                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                         {flight.isUltraShort && (
-                          <span
-                            title="Vol ultra-court inférieur à 500 km"
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500/20 border border-rose-500/40 px-2 py-0.5 text-[10px] font-semibold text-rose-300"
-                          >
-                            <AlertTriangle className="h-2.5 w-2.5" />
-                            Court
-                          </span>
+                          <Chip
+                            icon={<WarningAmberIcon sx={{ fontSize: 13 }} />}
+                            label="Court"
+                            size="small"
+                            color="error"
+                            variant="outlined"
+                            sx={{ height: 20, fontSize: 10, flexShrink: 0 }}
+                          />
                         )}
-                        <span className="text-slate-300 truncate" title={flight.note}>
+                        <Typography variant="body2" noWrap title={flight.note}>
                           {flight.note}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
+                        </Typography>
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
                 );
               })
             )}
-          </tbody>
-        </table>
-      </div>
-    </section>
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Paper>
   );
 };
