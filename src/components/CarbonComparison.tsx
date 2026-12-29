@@ -19,11 +19,9 @@ import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 import FlightIcon from '@mui/icons-material/Flight';
 import ParkIcon from '@mui/icons-material/Park';
 import TrainIcon from '@mui/icons-material/Train';
-import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import type { Celebrity, DataMode, Flight, YearFilter } from '../types';
-import { YEARS } from '../data/celebrities';
 import { getAdsbCo2, getAdsbSummary } from '../data/adsbAnnualStats';
 import {
   CARBON_BENCHMARKS,
@@ -41,7 +39,6 @@ interface CarbonComparisonProps {
   flights: Flight[];
   yearFilter: YearFilter;
   includeNonCo2: boolean;
-  onSelectYear: (year: YearFilter) => void;
   onSelectCelebrity: (id: string) => void;
 }
 
@@ -54,7 +51,6 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
   flights,
   yearFilter,
   includeNonCo2,
-  onSelectYear,
   onSelectCelebrity,
 }) => {
   const isImported = importedCelebrityIds.has(celebrity.id);
@@ -117,24 +113,6 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
       tgvTrips: Math.round((totalCo2 * 1000) / CARBON_BENCHMARKS.tgvParisMarseilleKg),
     };
   }, [activeAdsb, celebrity.aircraft.cruiseSpeedKmh, flights, includeNonCo2, yearFilter]);
-
-  const yearlyData = useMemo(() => {
-    const allCelebFlights = flightsByCelebrity[celebrity.id] ?? [];
-    const rows = YEARS.map((yr) => {
-      const yrAdsb =
-        dataMode === 'adsb' && !celebrity.isCustom && !isImported
-          ? getAdsbSummary(celebrity.id, yr as YearFilter)
-          : null;
-      if (yrAdsb) {
-        return { year: yr, count: yrAdsb.flights, co2: getAdsbCo2(yrAdsb, includeNonCo2) };
-      }
-      const yrFlights = allCelebFlights.filter((f) => f.year === yr);
-      const co2 = yrFlights.reduce((acc, f) => acc + getFlightCo2(f, includeNonCo2), 0);
-      return { year: yr, count: yrFlights.length, co2 };
-    });
-    const maxCo2 = Math.max(...rows.map((r) => r.co2), 1);
-    return { rows, maxCo2 };
-  }, [celebrity.id, celebrity.isCustom, isImported, dataMode, flightsByCelebrity, includeNonCo2]);
 
   const leaderboard = useMemo(() => {
     const rows = celebrities
@@ -512,228 +490,118 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
         </Box>
       </Paper>
 
-      {/* Bottom Charts Grid: Yearly Evolution + Leaderboard */}
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' },
-          gap: 3,
-        }}
-      >
-        {/* Yearly Evolution 2022–2026 */}
-        <Paper
-          elevation={1}
+      {/* Global Ranking Leaderboard */}
+      <Paper elevation={1} sx={{ p: 2.5, borderRadius: 3 }}>
+        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <EmojiEventsIcon color="warning" fontSize="small" />
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              Classement carbone ({yearFilter === 'all' ? '2022–2026' : yearFilter})
+            </Typography>
+          </Stack>
+          <Typography variant="caption" color="text.disabled">
+            Cliquez une star
+          </Typography>
+        </Stack>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+          Comparaison des {celebrities.length} personnalités suivies (en tonnes de CO₂
+          {includeNonCo2 ? 'éq' : ''} —{' '}
+          {dataMode === 'adsb' ? 'totaux ADS-B réels' : 'trajets animés'}).
+        </Typography>
+
+        <Box
           sx={{
-            p: 2.5,
-            borderRadius: 3,
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
+            mt: 2,
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
+            gap: 1,
           }}
         >
-          <Box>
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <TrendingUpIcon color="primary" fontSize="small" />
-                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                  Évolution annuelle — {celebrity.name}
-                </Typography>
-              </Stack>
-              <Typography variant="caption" color="text.disabled">
-                Cliquez une année
-              </Typography>
-            </Stack>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-              {activeAdsb
-                ? 'Totaux annuels ADS-B recensés / estimés (2022–2026).'
-                : 'Émissions de CO₂ par année sur les trajets cartographiés (2022–2026).'}
-            </Typography>
-          </Box>
-
-          <Box
-            sx={{
-              mt: 3,
-              display: 'grid',
-              gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
-              gap: 1.5,
-              alignItems: 'end',
-              height: 210,
-              pt: 2,
-            }}
-          >
-            {yearlyData.rows.map((row) => {
-              const heightPct = Math.max(10, (row.co2 / yearlyData.maxCo2) * 100);
-              const isSelected = yearFilter === row.year;
-              return (
-                <Box
-                  key={row.year}
-                  component="button"
-                  type="button"
-                  onClick={() => onSelectYear(row.year as YearFilter)}
-                  sx={{
-                    all: 'unset',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    height: '100%',
-                    justifyContent: 'flex-end',
-                    '&:hover .bar-fill': { opacity: 1 },
-                  }}
+          {leaderboard.rows.map((item, idx) => {
+            const isCurrent = item.celebrity.id === celebrity.id;
+            const widthPct = Math.max(4, (item.co2 / leaderboard.maxCo2) * 100);
+            return (
+              <Box
+                key={item.celebrity.id}
+                component="button"
+                type="button"
+                onClick={() => onSelectCelebrity(item.celebrity.id)}
+                sx={{
+                  all: 'unset',
+                  cursor: 'pointer',
+                  display: 'block',
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  borderRadius: 2,
+                  px: 1.25,
+                  py: 0.75,
+                  bgcolor: isCurrent ? 'action.selected' : 'transparent',
+                  border: '1px solid',
+                  borderColor: isCurrent ? 'primary.main' : 'transparent',
+                  transition: 'background-color 0.15s ease',
+                  '&:hover': { bgcolor: 'action.hover' },
+                }}
+              >
+                <Stack
+                  direction="row"
+                  sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}
                 >
-                  <Typography
-                    variant="caption"
-                    className="font-mono-num"
-                    sx={{ fontWeight: 700, mb: 0.75 }}
-                  >
-                    {formatNumberFR(row.co2, 0)} t
-                  </Typography>
-                  <Box
-                    sx={{
-                      width: '100%',
-                      flex: 1,
-                      display: 'flex',
-                      alignItems: 'flex-end',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Box
-                      className="bar-fill"
-                      sx={{
-                        width: '100%',
-                        maxWidth: 46,
-                        height: `${heightPct}%`,
-                        borderRadius: '8px 8px 0 0',
-                        bgcolor: isSelected ? 'primary.main' : celebrity.accentColor,
-                        opacity: isSelected ? 1 : 0.72,
-                        boxShadow: isSelected ? 3 : 0,
-                        transition: 'all 0.35s ease',
-                      }}
-                    />
-                  </Box>
-                  <Typography
-                    variant="caption"
-                    color={isSelected ? 'primary.main' : 'text.primary'}
-                    className="font-mono-num"
-                    sx={{ fontWeight: 700, mt: 1 }}
-                  >
-                    {row.year}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10 }}>
-                    {row.count} vols
-                  </Typography>
-                </Box>
-              );
-            })}
-          </Box>
-        </Paper>
-
-        {/* Global Ranking Leaderboard */}
-        <Paper elevation={1} sx={{ p: 2.5, borderRadius: 3 }}>
-          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <EmojiEventsIcon color="warning" fontSize="small" />
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                Classement carbone ({yearFilter === 'all' ? '2022–2026' : yearFilter})
-              </Typography>
-            </Stack>
-            <Typography variant="caption" color="text.disabled">
-              Cliquez une star
-            </Typography>
-          </Stack>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-            Comparaison des {celebrities.length} personnalités suivies (en tonnes de CO₂
-            {includeNonCo2 ? 'éq' : ''} —{' '}
-            {dataMode === 'adsb' ? 'totaux ADS-B réels' : 'trajets animés'}).
-          </Typography>
-
-          <Stack spacing={1} sx={{ mt: 2 }}>
-            {leaderboard.rows.map((item, idx) => {
-              const isCurrent = item.celebrity.id === celebrity.id;
-              const widthPct = Math.max(4, (item.co2 / leaderboard.maxCo2) * 100);
-              return (
-                <Box
-                  key={item.celebrity.id}
-                  component="button"
-                  type="button"
-                  onClick={() => onSelectCelebrity(item.celebrity.id)}
-                  sx={{
-                    all: 'unset',
-                    cursor: 'pointer',
-                    display: 'block',
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    borderRadius: 2,
-                    px: 1.25,
-                    py: 0.75,
-                    bgcolor: isCurrent ? 'action.selected' : 'transparent',
-                    border: '1px solid',
-                    borderColor: isCurrent ? 'primary.main' : 'transparent',
-                    transition: 'background-color 0.15s ease',
-                    '&:hover': { bgcolor: 'action.hover' },
-                  }}
-                >
-                  <Stack
-                    direction="row"
-                    sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}
-                  >
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
-                      <Typography
-                        variant="caption"
-                        color="text.disabled"
-                        className="font-mono-num"
-                        sx={{ width: 22 }}
-                      >
-                        #{idx + 1}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        noWrap
-                        sx={{ fontWeight: isCurrent ? 700 : 500 }}
-                      >
-                        {item.celebrity.name}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        color="text.disabled"
-                        sx={{ display: { xs: 'none', sm: 'inline' }, fontSize: 11 }}
-                      >
-                        ({item.celebrity.aircraft.model.split(' ')[0]})
-                      </Typography>
-                    </Stack>
-                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
-                      <Typography variant="caption" color="text.secondary" className="font-mono-num">
-                        {item.count} vols
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        color="warning.main"
-                        className="font-mono-num"
-                        sx={{ fontWeight: 700 }}
-                      >
-                        {formatNumberFR(item.co2, 0)} t
-                      </Typography>
-                    </Stack>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <Typography
+                      variant="caption"
+                      color="text.disabled"
+                      className="font-mono-num"
+                      sx={{ width: 22 }}
+                    >
+                      #{idx + 1}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      noWrap
+                      sx={{ fontWeight: isCurrent ? 700 : 500 }}
+                    >
+                      {item.celebrity.name}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      color="text.disabled"
+                      sx={{ display: { xs: 'none', sm: 'inline' }, fontSize: 11 }}
+                    >
+                      ({item.celebrity.aircraft.model.split(' ')[0]})
+                    </Typography>
                   </Stack>
-                  <LinearProgress
-                    variant="determinate"
-                    value={widthPct}
-                    sx={{
-                      height: 6,
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
+                    <Typography variant="caption" color="text.secondary" className="font-mono-num">
+                      {item.count} vols
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      color="warning.main"
+                      className="font-mono-num"
+                      sx={{ fontWeight: 700 }}
+                    >
+                      {formatNumberFR(item.co2, 0)} t
+                    </Typography>
+                  </Stack>
+                </Stack>
+                <LinearProgress
+                  variant="determinate"
+                  value={widthPct}
+                  sx={{
+                    height: 6,
+                    borderRadius: 3,
+                    bgcolor: 'action.hover',
+                    '& .MuiLinearProgress-bar': {
+                      bgcolor: isCurrent ? 'primary.main' : item.celebrity.accentColor,
                       borderRadius: 3,
-                      bgcolor: 'action.hover',
-                      '& .MuiLinearProgress-bar': {
-                        bgcolor: isCurrent ? 'primary.main' : item.celebrity.accentColor,
-                        borderRadius: 3,
-                      },
-                    }}
-                  />
-                </Box>
-              );
-            })}
-          </Stack>
-        </Paper>
-      </Box>
+                    },
+                  }}
+                />
+              </Box>
+            );
+          })}
+        </Box>
+      </Paper>
     </Stack>
   );
 };

@@ -436,7 +436,6 @@ export function App() {
               flights={flights}
               yearFilter={yearFilter}
               includeNonCo2={includeNonCo2}
-              onSelectYear={handleSelectYear}
               onSelectCelebrity={handleSelectCelebrity}
             />
 
