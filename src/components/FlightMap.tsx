@@ -322,9 +322,10 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     const zoomFromLat = maxLatSpan > 5 ? 65 / maxLatSpan : 3.2;
     const computedZoom = Math.max(1.05, Math.min(3.5, Math.min(zoomFromLng, zoomFromLat)));
 
+    const { width, height } = sizeRef.current;
     cameraRef.current = {
       centerLng: wrapSigned(meanLng, 360),
-      centerLat: wrapSigned(meanLat, 180),
+      centerLat: clampLatFor2D(meanLat, width, height, computedZoom),
       zoom: computedZoom,
     };
     globeRef.current = {
@@ -369,7 +370,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     return () => ro.disconnect();
   }, []);
 
-  // Compute world tile pixel size for 2D infinite equirectangular view
+  // Compute world tile pixel size for 2D horizontal-infinite equirectangular view
   const get2DWorldDimensions = (width: number, height: number, zoom: number) => {
     const baseW = Math.max(width, height * 2);
     const worldW = baseW * zoom;
@@ -377,7 +378,14 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     return { worldW, worldH };
   };
 
-  // Project (lng, lat) into primary tile canvas pixel coordinates in 2D infinite mode
+  // Clamp latitude cleanly between North & South poles (no vertical wraparound)
+  const clampLatFor2D = (lat: number, width: number, height: number, zoom: number) => {
+    const { worldH } = get2DWorldDimensions(width, height, zoom);
+    const maxLat = Math.max(0, 90 - (height / (2 * worldH)) * 180);
+    return Math.max(-maxLat, Math.min(maxLat, lat));
+  };
+
+  // Project (lng, lat) into primary canvas pixel coordinates in 2D mode
   const project2DBase = (
     lng: number,
     lat: number,
@@ -387,28 +395,20 @@ export const FlightMap: React.FC<FlightMapProps> = ({
   ) => {
     const { worldW, worldH } = get2DWorldDimensions(width, height, cam.zoom);
     const dLng = shortestWrappedDelta(cam.centerLng, lng, 360);
-    const dLat = shortestWrappedDelta(cam.centerLat, lat, 180);
+    const dLat = lat - cam.centerLat;
     const x = width / 2 + (dLng / 360) * worldW;
     const y = height / 2 - (dLat / 180) * worldH;
     return { x, y, worldW, worldH };
   };
 
-  // Compute all tile offsets (tx, ty) visible in the viewport for 2D infinite seamless wrapping
-  const getVisible2DTileOffsets = (
-    width: number,
-    height: number,
-    worldW: number,
-    worldH: number
-  ) => {
+  // Compute horizontal tile offsets (tx) visible in the viewport (East-West infinite only)
+  const getVisible2DHorizontalOffsets = (width: number, worldW: number) => {
     const halfCols = Math.ceil(width / worldW) + 1;
-    const halfRows = Math.ceil(height / worldH) + 1;
-    const tiles: { tx: number; ty: number }[] = [];
+    const offsets: number[] = [];
     for (let tx = -halfCols; tx <= halfCols; tx++) {
-      for (let ty = -halfRows; ty <= halfRows; ty++) {
-        tiles.push({ tx, ty });
-      }
+      offsets.push(tx);
     }
-    return tiles;
+    return offsets;
   };
 
   // Render single 60fps frame (supports both Infinite 2D and 3D Globe)
@@ -441,7 +441,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     const landStroke = dark ? '#314972' : '#cbd5e1';
     const gridColor = dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(100, 116, 139, 0.22)';
     const equatorColor = dark ? 'rgba(56, 189, 248, 0.28)' : 'rgba(25, 118, 210, 0.30)';
-    const poleSeamColor = dark ? 'rgba(167, 139, 250, 0.25)' : 'rgba(123, 31, 162, 0.22)';
 
     // Collect visited airports up to completedCount
     const airportVisits = new Map<string, { airport: Airport; count: number }>();
@@ -460,83 +459,63 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     }
 
     if (mode === 'infinite2d') {
-      // ================== INFINITE 2D TORUS MAP (NO LIMITS E-W OR N-S!) ==================
+      // ================== INFINITE EAST-WEST 2D MAP (NO NORTH-SOUTH WRAP) ==================
       ctx.fillStyle = oceanColor;
       ctx.fillRect(0, 0, width, height);
 
       const cam = cameraRef.current;
+      cam.centerLat = clampLatFor2D(cam.centerLat, width, height, cam.zoom);
       const { worldW, worldH } = get2DWorldDimensions(width, height, cam.zoom);
 
-      // Anchor origin of tile (0, 0) where lng=-180, lat=+90 sits in pixel space
+      // Anchor origin of primary horizontal tile where lng=-180, lat=+90 sits in pixel space
       const originX = width / 2 - ((cam.centerLng + 180) / 360) * worldW;
-      const originY = height / 2 - ((90 - cam.centerLat) / 180) * worldH;
+      const tileY = height / 2 - ((90 - cam.centerLat) / 180) * worldH;
 
-      // Compute exact tile indices covering [0, width] x [0, height]
+      // Infinite horizontal tiles covering [0, width] (single vertical band, no polar wrap)
       const minTx = Math.floor(-originX / worldW) - 1;
       const maxTx = Math.ceil((width - originX) / worldW) + 1;
-      const minTy = Math.floor(-originY / worldH) - 1;
-      const maxTy = Math.ceil((height - originY) / worldH) + 1;
 
       const scaleX = worldW / 360;
       const scaleY = worldH / 180;
 
-      // 1. Draw graticule + world landmasses seamlessly across every visible tile (tx, ty)
+      // 1. Draw graticule + world landmasses seamlessly across every visible horizontal tile
       for (let tx = minTx; tx <= maxTx; tx++) {
-        for (let ty = minTy; ty <= maxTy; ty++) {
-          const tileX = originX + tx * worldW;
-          const tileY = originY + ty * worldH;
+        const tileX = originX + tx * worldW;
 
-          // Subtle lat/lng radar grid
-          ctx.lineWidth = 0.7;
-          for (let lat = -60; lat <= 60; lat += 30) {
-            const gy = tileY + (90 - lat) * scaleY;
-            ctx.beginPath();
-            ctx.moveTo(tileX, gy);
-            ctx.lineTo(tileX + worldW, gy);
-            ctx.strokeStyle = lat === 0 ? equatorColor : gridColor;
-            ctx.setLineDash(lat === 0 ? [5, 5] : []);
-            ctx.stroke();
-          }
-          ctx.setLineDash([]);
-
-          // Subtle polar wrap line (90°N / 90°S seamless seam)
+        // Subtle lat/lng radar grid
+        ctx.lineWidth = 0.7;
+        for (let lat = -60; lat <= 60; lat += 30) {
+          const gy = tileY + (90 - lat) * scaleY;
           ctx.beginPath();
-          ctx.moveTo(tileX, tileY);
-          ctx.lineTo(tileX + worldW, tileY);
-          ctx.strokeStyle = poleSeamColor;
-          ctx.setLineDash([3, 6]);
+          ctx.moveTo(tileX, gy);
+          ctx.lineTo(tileX + worldW, gy);
+          ctx.strokeStyle = lat === 0 ? equatorColor : gridColor;
+          ctx.setLineDash(lat === 0 ? [5, 5] : []);
           ctx.stroke();
-          ctx.setLineDash([]);
+        }
+        ctx.setLineDash([]);
 
-          for (let lng = -150; lng <= 180; lng += 30) {
-            const gx = tileX + (lng + 180) * scaleX;
-            ctx.beginPath();
-            ctx.moveTo(gx, tileY);
-            ctx.lineTo(gx, tileY + worldH);
-            ctx.strokeStyle = gridColor;
-            ctx.stroke();
-          }
+        for (let lng = -150; lng <= 180; lng += 30) {
+          const gx = tileX + (lng + 180) * scaleX;
+          ctx.beginPath();
+          ctx.moveTo(gx, tileY);
+          ctx.lineTo(gx, tileY + worldH);
+          ctx.strokeStyle = gridColor;
+          ctx.stroke();
+        }
 
-          // World continents Path2D
-          if (NORMALIZED_WORLD_PATH) {
-            ctx.save();
-            ctx.translate(tileX, tileY);
-            ctx.scale(scaleX, scaleY);
-            ctx.fillStyle = landFill;
-            ctx.fill(NORMALIZED_WORLD_PATH);
-            ctx.lineWidth = 0.85 / Math.max(scaleX, 0.5);
-            ctx.strokeStyle = landStroke;
-            ctx.stroke(NORMALIZED_WORLD_PATH);
-            ctx.restore();
-          }
-
-          // Subtle polar seam labels when visible
-          if (tileY > 12 && tileY < height - 12 && tileX + worldW / 2 > 0 && tileX + worldW / 2 < width) {
-            ctx.font = '500 10px "Roboto Mono", monospace';
-            ctx.fillStyle = dark ? 'rgba(196, 181, 253, 0.55)' : 'rgba(123, 31, 162, 0.55)';
-            ctx.textAlign = 'center';
-            ctx.fillText('▲ Pôle Sud (-90°)  |  Pôle Nord (+90°) ▼', tileX + worldW / 2, tileY - 5);
-          }
+        // World continents Path2D
+        if (NORMALIZED_WORLD_PATH) {
+          ctx.save();
+          ctx.translate(tileX, tileY);
+          ctx.scale(scaleX, scaleY);
+          ctx.fillStyle = landFill;
+          ctx.fill(NORMALIZED_WORLD_PATH);
+          ctx.lineWidth = 0.85 / Math.max(scaleX, 0.5);
+          ctx.strokeStyle = landStroke;
+          ctx.stroke(NORMALIZED_WORLD_PATH);
+          ctx.restore();
+        }
 
           // 2. Completed flight arcs inside this tile
           for (let i = 0; i < completedCount && i < flights.length; i++) {
@@ -671,7 +650,6 @@ export const FlightMap: React.FC<FlightMapProps> = ({
               drawPlaneIcon(ctx, px, py, bearing, activeColor, dark);
             }
           }
-        }
       }
     } else {
       // ================== 3D INTERACTIVE GLOBE (NO LIMITS ON ANY AXIS!) ==================
@@ -869,21 +847,24 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             const plane = getPlaneStateOnArc(flights[idx].from, flights[idx].to, legT);
             const ease = Math.min(1, dt * 6);
             if (viewModeRef.current === 'infinite2d') {
+              const { width, height } = sizeRef.current;
               const dLng = shortestWrappedDelta(cameraRef.current.centerLng, plane.lng, 360);
-              const dLat = shortestWrappedDelta(cameraRef.current.centerLat, plane.lat, 180);
+              const dLat = plane.lat - cameraRef.current.centerLat;
               cameraRef.current.centerLng = wrapSigned(
                 cameraRef.current.centerLng + dLng * ease,
                 360
               );
-              cameraRef.current.centerLat = wrapSigned(
+              cameraRef.current.centerLat = clampLatFor2D(
                 cameraRef.current.centerLat + dLat * ease,
-                180
+                width,
+                height,
+                cameraRef.current.zoom
               );
             } else {
               const dLng = shortestWrappedDelta(globeRef.current.rotLng, -plane.lng, 360);
-              const dLat = shortestWrappedDelta(globeRef.current.rotLat, -plane.lat, 360);
+              const dLat = -plane.lat - globeRef.current.rotLat;
               globeRef.current.rotLng = wrapSigned(globeRef.current.rotLng + dLng * ease, 360);
-              globeRef.current.rotLat = wrapSigned(globeRef.current.rotLat + dLat * ease, 360);
+              globeRef.current.rotLat = Math.max(-82, Math.min(82, globeRef.current.rotLat + dLat * ease));
             }
           }
 
@@ -927,14 +908,22 @@ export const FlightMap: React.FC<FlightMapProps> = ({
 
         // Geographic point currently under cursor
         const cursorLng = wrapSigned(cam.centerLng + ((mx - width / 2) / oldDim.worldW) * 360, 360);
-        const cursorLat = wrapSigned(cam.centerLat - ((my - height / 2) / oldDim.worldH) * 180, 180);
+        const cursorLat = Math.max(
+          -90,
+          Math.min(90, cam.centerLat - ((my - height / 2) / oldDim.worldH) * 180)
+        );
 
-        const nextZoom = Math.max(0.65, Math.min(12, cam.zoom * factor));
+        const nextZoom = Math.max(1.0, Math.min(12, cam.zoom * factor));
         const newDim = get2DWorldDimensions(width, height, nextZoom);
 
         cam.zoom = nextZoom;
         cam.centerLng = wrapSigned(cursorLng - ((mx - width / 2) / newDim.worldW) * 360, 360);
-        cam.centerLat = wrapSigned(cursorLat + ((my - height / 2) / newDim.worldH) * 180, 180);
+        cam.centerLat = clampLatFor2D(
+          cursorLat + ((my - height / 2) / newDim.worldH) * 180,
+          width,
+          height,
+          nextZoom
+        );
 
         setCameraLabel({
           lng: Math.round(cam.centerLng),
@@ -957,7 +946,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     const cam = cameraRef.current;
     const { worldW, worldH } = get2DWorldDimensions(width, height, cam.zoom);
     const completedCount = Math.min(flights.length, Math.floor(progressRef.current));
-    const tiles = getVisible2DTileOffsets(width, height, worldW, worldH);
+    const horizontalOffsets = getVisible2DHorizontalOffsets(width, worldW);
 
     // 1. Check airport beacons first
     const airportVisits = new Map<string, { airport: Airport; count: number }>();
@@ -975,9 +964,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
 
     for (const { airport, count } of airportVisits.values()) {
       const base = project2DBase(airport.lng, airport.lat, width, height, cam);
-      for (const { tx, ty } of tiles) {
+      for (const tx of horizontalOffsets) {
         const ax = base.x + tx * worldW;
-        const ay = base.y + ty * worldH;
+        const ay = base.y;
         if (Math.hypot(mx - ax, my - ay) <= 11) {
           return { x: mx, y: my, type: 'airport', airport, airportCount: count };
         }
@@ -986,11 +975,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
 
     // 2. Check completed flight arcs
     const originX = width / 2 - ((cam.centerLng + 180) / 360) * worldW;
-    const originY = height / 2 - ((90 - cam.centerLat) / 180) * worldH;
+    const tileY = height / 2 - ((90 - cam.centerLat) / 180) * worldH;
     const minTx = Math.floor(-originX / worldW) - 1;
     const maxTx = Math.ceil((width - originX) / worldW) + 1;
-    const minTy = Math.floor(-originY / worldH) - 1;
-    const maxTy = Math.ceil((height - originY) / worldH) + 1;
     const scaleX = worldW / 360;
     const scaleY = worldH / 180;
 
@@ -998,23 +985,20 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     let bestDist = 9;
 
     for (let tx = minTx; tx <= maxTx; tx++) {
-      for (let ty = minTy; ty <= maxTy; ty++) {
-        const tileX = originX + tx * worldW;
-        const tileY = originY + ty * worldH;
+      const tileX = originX + tx * worldW;
 
-        for (let i = 0; i < completedCount && i < flights.length; i++) {
-          const segments = flightArcs[i];
-          for (const seg of segments) {
-            for (let k = 0; k < seg.length - 1; k += 2) {
-              const x1 = tileX + (seg[k][1] + 180) * scaleX;
-              const y1 = tileY + (90 - seg[k][0]) * scaleY;
-              const x2 = tileX + (seg[Math.min(seg.length - 1, k + 2)][1] + 180) * scaleX;
-              const y2 = tileY + (90 - seg[Math.min(seg.length - 1, k + 2)][0]) * scaleY;
-              const d = distToSegment(mx, my, x1, y1, x2, y2);
-              if (d < bestDist) {
-                bestDist = d;
-                bestFlight = flights[i];
-              }
+      for (let i = 0; i < completedCount && i < flights.length; i++) {
+        const segments = flightArcs[i];
+        for (const seg of segments) {
+          for (let k = 0; k < seg.length - 1; k += 2) {
+            const x1 = tileX + (seg[k][1] + 180) * scaleX;
+            const y1 = tileY + (90 - seg[k][0]) * scaleY;
+            const x2 = tileX + (seg[Math.min(seg.length - 1, k + 2)][1] + 180) * scaleX;
+            const y2 = tileY + (90 - seg[Math.min(seg.length - 1, k + 2)][0]) * scaleY;
+            const d = distToSegment(mx, my, x1, y1, x2, y2);
+            if (d < bestDist) {
+              bestDist = d;
+              bestFlight = flights[i];
             }
           }
         }
@@ -1067,9 +1051,14 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     if (viewModeRef.current === 'infinite2d') {
       const cam = cameraRef.current;
       const { worldW, worldH } = get2DWorldDimensions(width, height, cam.zoom);
-      // Continuous boundless wrapping in BOTH East-West (360°) and North-South (180°)
+      // Infinite East-West horizontal wraparound, clamped North-South between poles
       cam.centerLng = wrapSigned(cam.centerLng - (dx / worldW) * 360, 360);
-      cam.centerLat = wrapSigned(cam.centerLat + (dy / worldH) * 180, 180);
+      cam.centerLat = clampLatFor2D(
+        cam.centerLat + (dy / worldH) * 180,
+        width,
+        height,
+        cam.zoom
+      );
       setCameraLabel({
         lng: Math.round(cam.centerLng),
         lat: Math.round(cam.centerLat),
@@ -1077,12 +1066,12 @@ export const FlightMap: React.FC<FlightMapProps> = ({
       });
     } else {
       const sensitivity = 0.35 / Math.max(0.7, globeRef.current.zoom);
-      // Boundless 360° spherical rotation in BOTH directions!
+      // Infinite East-West 360° spin, vertical tilt clamped between poles
       globeRef.current.rotLng = wrapSigned(globeRef.current.rotLng + dx * sensitivity, 360);
-      globeRef.current.rotLat = wrapSigned(globeRef.current.rotLat - dy * sensitivity, 360);
+      globeRef.current.rotLat = Math.max(-82, Math.min(82, globeRef.current.rotLat - dy * sensitivity));
       setCameraLabel({
         lng: Math.round(wrapSigned(-globeRef.current.rotLng, 360)),
-        lat: Math.round(wrapSigned(-globeRef.current.rotLat, 180)),
+        lat: Math.round(-globeRef.current.rotLat),
         zoom: Number(globeRef.current.zoom.toFixed(1)),
       });
     }
@@ -1104,8 +1093,20 @@ export const FlightMap: React.FC<FlightMapProps> = ({
 
   const handleZoomBy = (factor: number) => {
     if (viewModeRef.current === 'infinite2d') {
-      cameraRef.current.zoom = Math.max(0.65, Math.min(12, cameraRef.current.zoom * factor));
-      setCameraLabel((c) => ({ ...c, zoom: Number(cameraRef.current.zoom.toFixed(1)) }));
+      const { width, height } = sizeRef.current;
+      const nextZoom = Math.max(1.0, Math.min(12, cameraRef.current.zoom * factor));
+      cameraRef.current.zoom = nextZoom;
+      cameraRef.current.centerLat = clampLatFor2D(
+        cameraRef.current.centerLat,
+        width,
+        height,
+        nextZoom
+      );
+      setCameraLabel({
+        lng: Math.round(cameraRef.current.centerLng),
+        lat: Math.round(cameraRef.current.centerLat),
+        zoom: Number(nextZoom.toFixed(1)),
+      });
     } else {
       globeRef.current.zoom = Math.max(0.7, Math.min(5, globeRef.current.zoom * factor));
       setCameraLabel((c) => ({ ...c, zoom: Number(globeRef.current.zoom.toFixed(1)) }));
@@ -1751,7 +1752,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
               <AllInclusiveIcon sx={{ fontSize: 15, color: 'primary.main' }} />
               <Typography variant="caption" color="text.secondary">
-                Navigation infinie sans limites (Est↔Ouest & Pôle Sud↔Pôle Nord)
+                Défilement horizontal infini (Est ↔ Ouest · Chine ↔ États-Unis)
               </Typography>
             </Stack>
           </Stack>
