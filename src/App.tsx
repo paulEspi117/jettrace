@@ -240,7 +240,7 @@ export function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
+      <Box sx={{ minHeight: '100dvh', bgcolor: 'background.default', color: 'text.primary' }}>
         {/* Clean Material 3 AppBar */}
         <AppBar
           position="sticky"
@@ -251,6 +251,7 @@ export function App() {
             borderBottom: '1px solid',
             borderColor: 'divider',
             zIndex: 1100,
+            pt: 'env(safe-area-inset-top)',
           }}
         >
           <Container maxWidth="xl" sx={{ px: { xs: 1.5, sm: 3 } }}>
@@ -275,14 +276,14 @@ export function App() {
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
                   <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline' }}>
-                    <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.1, fontSize: { xs: '1rem', sm: '1.15rem' } }}>
+                    <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.1, fontSize: 'clamp(0.92rem, 0.84rem + 0.4vw, 1.15rem)' }}>
                       JetTrace
                     </Typography>
                     <Typography
                       variant="caption"
                       color="text.secondary"
                       className="font-mono-num"
-                      sx={{ display: { xs: 'none', sm: 'inline' } }}
+                      sx={{ display: { xs: 'none', sm: 'inline' }, whiteSpace: 'nowrap', flexShrink: 0 }}
                     >
                       2022–2026
                     </Typography>
@@ -303,6 +304,7 @@ export function App() {
                 <Button
                   variant="contained"
                   size="small"
+                  aria-label="Ajouter une star"
                   startIcon={<PersonAddIcon aria-hidden="true" />}
                   onClick={handleOpenAddModal}
                   sx={{
@@ -310,12 +312,21 @@ export function App() {
                     whiteSpace: 'nowrap',
                     minWidth: 0,
                     '& .MuiButton-startIcon': { mr: { xs: 0.5, sm: 1 } },
+                    '@media (max-width: 365px)': {
+                      px: 1,
+                      '& .MuiButton-startIcon': { mr: 0 },
+                      '& .jettrace-add-short': { display: 'none' },
+                    },
                   }}
                 >
                   <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
                     Ajouter une star
                   </Box>
-                  <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                  <Box
+                    component="span"
+                    className="jettrace-add-short"
+                    sx={{ display: { xs: 'inline', sm: 'none' } }}
+                  >
                     Ajouter
                   </Box>
                 </Button>
@@ -391,7 +402,7 @@ export function App() {
         </AppBar>
 
         {/* Main Content — Hero-first vertical rhythm */}
-        <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 2.5 } }}>
+        <Container maxWidth="xl" sx={{ py: 'var(--space-md)', px: { xs: 1.5, sm: 3 } }}>
           <Stack spacing={2.5}>
             {/* 1. Compact Command Bar (Year + Category + Horizontal Celebrity Rail) */}
             <SelectorBar

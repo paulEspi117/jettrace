@@ -343,8 +343,8 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
       sizeRef.current = {
-        width: Math.max(300, Math.round(rect.width)),
-        height: Math.max(360, Math.round(rect.height)),
+        width: Math.max(260, Math.round(rect.width)),
+        height: Math.max(300, Math.round(rect.height)),
       };
     };
 
@@ -1307,9 +1307,10 @@ export const FlightMap: React.FC<FlightMapProps> = ({
       {/* Interactive Boundless Map Canvas Container */}
       <Box
         ref={containerRef}
+        className="cq-map-stage"
         sx={{
           position: 'relative',
-          height: { xs: 380, sm: 480, lg: 530 },
+          height: 'clamp(340px, 52dvh, 560px)',
           width: '100%',
           overflow: 'hidden',
           userSelect: 'none',
@@ -1398,7 +1399,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             zIndex: 500,
             px: { xs: 1.25, sm: 1.75 },
             py: { xs: 0.85, sm: 1.25 },
-            maxWidth: { xs: 'calc(100% - 122px)', sm: 370 },
+            maxWidth: { xs: 'calc(100% - 140px)', sm: 370 },
             backdropFilter: 'blur(8px)',
             bgcolor: isDark ? 'rgba(30, 30, 30, 0.9)' : 'rgba(255, 255, 255, 0.92)',
           }}
@@ -1817,7 +1818,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
       <Divider />
 
       {/* PLAYBACK CONTROL BAR */}
-      <Box sx={{ px: { xs: 1.5, sm: 2.5 }, py: { xs: 1.25, sm: 1.5 }, bgcolor: 'background.paper' }}>
+      <Box className="no-print" sx={{ px: { xs: 1.5, sm: 2.5 }, py: { xs: 1.25, sm: 1.5 }, bgcolor: 'background.paper' }}>
         <Stack direction="row" spacing={{ xs: 1, sm: 1.5 }} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <Button
             variant="contained"

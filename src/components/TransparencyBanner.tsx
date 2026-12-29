@@ -139,7 +139,7 @@ export const TransparencyBanner: React.FC<TransparencyBannerProps> = ({
           direction="row"
           spacing={1}
           useFlexGap
-          sx={{ flexWrap: 'wrap', alignItems: 'center', flexShrink: 0 }}
+          sx={{ flexWrap: 'wrap', alignItems: 'center', flexShrink: 0, maxWidth: '100%' }}
         >
           {showAdsbComparison && (
             <ToggleButtonGroup
@@ -151,12 +151,13 @@ export const TransparencyBanner: React.FC<TransparencyBannerProps> = ({
               onChange={(_e, val) => {
                 if (val !== null) onChangeDataMode(val as DataMode);
               }}
+              sx={{ maxWidth: '100%', flexWrap: 'wrap' }}
             >
-              <ToggleButton value="adsb" sx={{ px: 1.5, gap: 0.75, fontSize: 12 }}>
+              <ToggleButton value="adsb" sx={{ px: { xs: 1, sm: 1.5 }, gap: 0.6, fontSize: { xs: 11.5, sm: 12 } }}>
                 <SensorsIcon sx={{ fontSize: 15 }} />
                 Total ADS-B réel
               </ToggleButton>
-              <ToggleButton value="mapped" sx={{ px: 1.5, gap: 0.75, fontSize: 12 }}>
+              <ToggleButton value="mapped" sx={{ px: { xs: 1, sm: 1.5 }, gap: 0.6, fontSize: { xs: 11.5, sm: 12 } }}>
                 <MapIcon sx={{ fontSize: 15 }} />
                 Trajets animés ({mappedFlightsCount})
               </ToggleButton>

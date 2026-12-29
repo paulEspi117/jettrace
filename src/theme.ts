@@ -50,18 +50,21 @@ export function createJetTraceTheme(mode: ThemeMode) {
       h4: {
         fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
         fontWeight: 800,
+        fontSize: 'var(--text-2xl)',
         letterSpacing: '-0.025em',
         lineHeight: 1.15,
       },
       h5: {
         fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
         fontWeight: 700,
+        fontSize: 'var(--text-xl)',
         letterSpacing: '-0.02em',
         lineHeight: 1.2,
       },
       h6: {
         fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
         fontWeight: 700,
+        fontSize: 'var(--text-lg)',
         letterSpacing: '-0.015em',
         lineHeight: 1.25,
       },
@@ -219,6 +222,10 @@ export function createJetTraceTheme(mode: ThemeMode) {
         styleOverrides: {
           paper: {
             borderRadius: 16,
+          },
+          paperFullScreen: {
+            borderRadius: 0,
+            paddingBottom: 'env(safe-area-inset-bottom)',
           },
         },
       },

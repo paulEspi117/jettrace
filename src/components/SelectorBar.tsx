@@ -116,9 +116,9 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
                 key={yr}
                 value={yr}
                 sx={{
-                  px: { xs: 1, sm: 1.4 },
+                  px: { xs: 0.72, sm: 1.4 },
                   py: { xs: 0.45, sm: 0.5 },
-                  fontSize: { xs: '0.76rem', sm: '0.82rem' },
+                  fontSize: { xs: '0.72rem', sm: '0.82rem' },
                   fontFamily: 'JetBrains Mono',
                 }}
               >
@@ -128,9 +128,9 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
             <ToggleButton
               value="all"
               sx={{
-                px: { xs: 1.1, sm: 1.5 },
+                px: { xs: 0.85, sm: 1.5 },
                 py: { xs: 0.45, sm: 0.5 },
-                fontSize: { xs: '0.76rem', sm: '0.82rem' },
+                fontSize: { xs: '0.72rem', sm: '0.82rem' },
                 whiteSpace: 'nowrap',
               }}
             >

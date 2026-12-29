@@ -138,22 +138,15 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
 
   return (
     <Stack spacing={2.5}>
-      {/* Asymmetric Editorial Impact Centerpiece (Replaces generic 4 identical rainbow SaaS boxes) */}
-      <Paper elevation={1} sx={{ borderRadius: 3, overflow: 'hidden' }}>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', lg: '5fr 7fr' },
-          }}
-        >
+      {/* Asymmetric Editorial Impact Centerpiece (Container Query + Fluid Scale) */}
+      <Paper elevation={1} className="cq-carbon-panel" sx={{ borderRadius: 3, overflow: 'hidden' }}>
+        <Box className="cq-carbon-grid">
           {/* Left Hero Column: French Citizen Scale Anchor */}
           <Box
+            className="cq-carbon-hero"
             sx={{
-              p: { xs: 2.5, sm: 3.5 },
+              p: 'var(--space-lg)',
               bgcolor: 'action.hover',
-              borderRight: { lg: '1px solid' },
-              borderBottom: { xs: '1px solid', lg: 'none' },
-              borderColor: 'divider',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
@@ -165,11 +158,11 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
                 Impact comparé à un citoyen français ({periodLabel})
               </Typography>
 
-              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'baseline', mt: 1 }}>
+              <Stack direction="row" spacing={1.25} useFlexGap sx={{ alignItems: 'baseline', flexWrap: 'wrap', mt: 1 }}>
                 <Typography
                   variant="h4"
                   className="font-mono-num"
-                  sx={{ fontSize: { xs: '2.25rem', sm: '2.85rem' }, color: 'error.main' }}
+                  sx={{ fontSize: 'var(--text-hero)', color: 'error.main' }}
                 >
                   {formatNumberFR(stats.frenchTotalYears, 1)}
                 </Typography>
@@ -220,15 +213,9 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
           </Box>
 
           {/* Right Column: Secondary Metrics Strip + Proportional Comparison Bars */}
-          <Box sx={{ p: { xs: 2.5, sm: 3.5 }, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {/* 3 Tonal Metrics (no arbitrary colored borders) */}
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
-                gap: 2,
-              }}
-            >
+          <Box className="cq-kpi-strip" sx={{ p: 'var(--space-lg)', display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {/* 3 Tonal Metrics (Container Query responsive grid) */}
+            <Box className="cq-kpi-grid">
               <Box>
                 <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', color: 'text.secondary' }}>
                   <LocalFireDepartmentIcon sx={{ fontSize: 16, color: 'warning.main' }} aria-hidden="true" />
@@ -399,18 +386,14 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
 
         <Divider />
 
-        {/* 4 Concrete Real-World Equivalences Strip */}
+        {/* 4 Concrete Real-World Equivalences Strip (Intrinsic Auto-Fit Grid) */}
         <Box
           sx={{
-            px: { xs: 2.5, sm: 3.5 },
-            py: 2,
+            px: 'var(--space-lg)',
+            py: 'var(--space-md)',
             display: 'grid',
-            gridTemplateColumns: {
-              xs: '1fr',
-              sm: 'repeat(2, minmax(0, 1fr))',
-              lg: 'repeat(4, minmax(0, 1fr))',
-            },
-            gap: 2,
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 215px), 1fr))',
+            gap: 'var(--space-md)',
           }}
         >
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
@@ -489,7 +472,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
           sx={{
             mt: 2,
             display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
             gap: 1,
           }}
         >
