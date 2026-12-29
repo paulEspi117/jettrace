@@ -415,12 +415,12 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     const completedCount = Math.min(flights.length, Math.floor(prog));
     const selId = selectedFlightIdRef.current;
 
-    // Color palette matching Material UI Light / Dark theme
-    const oceanColor = dark ? '#0d1526' : '#dbeafe';
-    const landFill = dark ? '#1a2740' : '#f8fafc';
-    const landStroke = dark ? '#314972' : '#cbd5e1';
-    const gridColor = dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(100, 116, 139, 0.22)';
-    const equatorColor = dark ? 'rgba(56, 189, 248, 0.28)' : 'rgba(25, 118, 210, 0.30)';
+    // Aviation Cartography palette matching Material 3 Light / Dark theme
+    const oceanColor = dark ? '#0A1322' : '#DCE7F5';
+    const landFill = dark ? '#17253B' : '#F8FAFC';
+    const landStroke = dark ? '#2A4063' : '#B8C8DC';
+    const gridColor = dark ? 'rgba(148, 163, 184, 0.09)' : 'rgba(71, 85, 105, 0.11)';
+    const equatorColor = dark ? 'rgba(124, 196, 250, 0.22)' : 'rgba(15, 61, 110, 0.18)';
 
     // Collect visited airports up to completedCount
     const airportVisits = new Map<string, { airport: Airport; count: number }>();
@@ -1190,7 +1190,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
         ref={containerRef}
         sx={{
           position: 'relative',
-          height: { xs: 480, sm: 540, lg: 580 },
+          height: { xs: 440, sm: 500, lg: 530 },
           width: '100%',
           overflow: 'hidden',
           userSelect: 'none',
@@ -1345,9 +1345,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
           >
             <Box>
               <Typography
-                variant="overline"
+                variant="caption"
                 color="text.secondary"
-                sx={{ fontSize: 10, lineHeight: 1.2, display: 'block' }}
+                sx={{ fontSize: 11, lineHeight: 1.2, display: 'block', fontWeight: 500 }}
               >
                 Vols
               </Typography>
@@ -1362,9 +1362,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             <Divider orientation="vertical" flexItem />
             <Box>
               <Typography
-                variant="overline"
+                variant="caption"
                 color="text.secondary"
-                sx={{ fontSize: 10, lineHeight: 1.2, display: 'block' }}
+                sx={{ fontSize: 11, lineHeight: 1.2, display: 'block', fontWeight: 500 }}
               >
                 Distance
               </Typography>
@@ -1380,9 +1380,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             <Divider orientation="vertical" flexItem />
             <Box>
               <Typography
-                variant="overline"
+                variant="caption"
                 color="text.secondary"
-                sx={{ fontSize: 10, lineHeight: 1.2, display: 'block' }}
+                sx={{ fontSize: 11, lineHeight: 1.2, display: 'block', fontWeight: 500 }}
               >
                 CO₂ {includeNonCo2 ? 'éq.' : 'direct'}
               </Typography>
@@ -1398,9 +1398,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             <Divider orientation="vertical" flexItem />
             <Box>
               <Typography
-                variant="overline"
+                variant="caption"
                 color="text.secondary"
-                sx={{ fontSize: 10, lineHeight: 1.2, display: 'block' }}
+                sx={{ fontSize: 11, lineHeight: 1.2, display: 'block', fontWeight: 500 }}
               >
                 Éq. Français
               </Typography>

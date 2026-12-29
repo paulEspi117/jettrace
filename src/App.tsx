@@ -3,7 +3,6 @@ import {
   AppBar,
   Box,
   Button,
-  Chip,
   Container,
   CssBaseline,
   FormControlLabel,
@@ -242,66 +241,69 @@ export function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
-        {/* Material AppBar */}
+        {/* Clean Material 3 AppBar */}
         <AppBar
           position="sticky"
           color="default"
-          elevation={1}
-          sx={{ bgcolor: 'background.paper', zIndex: 1100 }}
+          elevation={0}
+          sx={{
+            bgcolor: 'background.paper',
+            borderBottom: '1px solid',
+            borderColor: 'divider',
+            zIndex: 1100,
+          }}
         >
           <Container maxWidth="xl">
-            <Toolbar disableGutters sx={{ gap: 1.5, flexWrap: 'wrap', py: 0.75 }}>
+            <Toolbar disableGutters sx={{ gap: 1.5, minHeight: { xs: 58, sm: 62 } }}>
               {/* Brand */}
-              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', flexGrow: 1 }}>
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', flexGrow: 1, minWidth: 0 }}>
                 <Box
+                  aria-hidden="true"
                   sx={{
-                    width: 38,
-                    height: 38,
+                    width: 34,
+                    height: 34,
                     borderRadius: 2,
                     bgcolor: 'primary.main',
                     color: 'primary.contrastText',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    boxShadow: 2,
+                    flexShrink: 0,
                   }}
                 >
-                  <FlightTakeoffIcon fontSize="small" />
+                  <FlightTakeoffIcon sx={{ fontSize: 19 }} />
                 </Box>
-                <Box>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.1 }}>
+                <Box sx={{ minWidth: 0 }}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline' }}>
+                    <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.1 }}>
                       JetTrace
                     </Typography>
-                    <Chip
-                      label="2022–2026"
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                      sx={{ height: 20, fontSize: 11, fontFamily: 'Roboto Mono' }}
-                    />
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      className="font-mono-num"
+                      sx={{ display: { xs: 'none', sm: 'inline' } }}
+                    >
+                      2022–2026
+                    </Typography>
                   </Stack>
                   <Typography
                     variant="caption"
                     color="text.secondary"
-                    sx={{ display: { xs: 'none', sm: 'block' } }}
+                    noWrap
+                    sx={{ display: { xs: 'none', md: 'block' } }}
                   >
-                    Observatoire animé des jets privés & bilan carbone comparé
+                    Suivi des vols en jet privé et bilan carbone comparé
                   </Typography>
                 </Box>
               </Stack>
 
               {/* Toolbar Actions */}
-              <Stack
-                direction="row"
-                spacing={1}
-                useFlexGap
-                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
-              >
+              <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <Button
                   variant="contained"
                   size="small"
-                  startIcon={<PersonAddIcon />}
+                  startIcon={<PersonAddIcon aria-hidden="true" />}
                   onClick={handleOpenAddModal}
                 >
                   Ajouter une star
@@ -310,13 +312,14 @@ export function App() {
                 <Button
                   variant="outlined"
                   size="small"
-                  startIcon={<UploadFileIcon />}
+                  startIcon={<UploadFileIcon aria-hidden="true" />}
                   onClick={() => setShowImportModal(true)}
+                  sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
                 >
                   Importer CSV/JSON
                 </Button>
 
-                <Tooltip title="L'ADEME et le GIEC recommandent un facteur ×1,9 pour les effets hors-CO₂ en haute altitude (traînées de condensation, NOx).">
+                <Tooltip title="Inclure les effets hors-CO₂ en haute altitude (traînées de condensation et NOx, multiplicateur ×1,9 recommandé par l'ADEME et le GIEC).">
                   <FormControlLabel
                     control={
                       <Switch
@@ -328,18 +331,19 @@ export function App() {
                     }
                     label={
                       <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                        Hors-CO₂ (×1,9)
+                        Hors-CO₂ ×1,9
                       </Typography>
                     }
-                    sx={{ ml: 0.5, mr: 0.5 }}
+                    sx={{ ml: 0.25, mr: 0.25 }}
                   />
                 </Tooltip>
 
                 <Button
                   variant="text"
                   size="small"
-                  startIcon={<MenuBookIcon />}
+                  startIcon={<MenuBookIcon aria-hidden="true" />}
                   onClick={() => setShowMethodology(true)}
+                  sx={{ display: { xs: 'none', md: 'inline-flex' } }}
                 >
                   Méthodologie
                 </Button>
@@ -347,8 +351,8 @@ export function App() {
                 <Tooltip
                   title={
                     themeMode === 'light'
-                      ? 'Passer en thème sombre Material UI'
-                      : 'Passer en thème clair Material UI'
+                      ? 'Activer le thème sombre'
+                      : 'Activer le thème clair'
                   }
                 >
                   <IconButton
@@ -356,8 +360,13 @@ export function App() {
                     color="primary"
                     aria-label="Changer le thème clair ou sombre"
                     onClick={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
+                    sx={{ border: '1px solid', borderColor: 'divider' }}
                   >
-                    {themeMode === 'light' ? <DarkModeIcon /> : <LightModeIcon />}
+                    {themeMode === 'light' ? (
+                      <DarkModeIcon fontSize="small" />
+                    ) : (
+                      <LightModeIcon fontSize="small" />
+                    )}
                   </IconButton>
                 </Tooltip>
               </Stack>
@@ -365,22 +374,10 @@ export function App() {
           </Container>
         </AppBar>
 
-        {/* Main Content */}
-        <Container maxWidth="xl" sx={{ py: 3 }}>
-          <Stack spacing={3}>
-            {/* Intro Heading */}
-            <Box>
-              <Typography variant="h4" component="h2" gutterBottom>
-                Trajets aériens des plus grandes stars mondiales
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 780 }}>
-                {celebrity.tagline}. Appareil principal :{' '}
-                <strong>{celebrity.aircraft.model}</strong> (
-                {celebrity.aircraft.fuelBurnLitersPerHour.toLocaleString('fr-FR')} L kérosène/h).
-              </Typography>
-            </Box>
-
-            {/* 1. Selector Bar */}
+        {/* Main Content — Hero-first vertical rhythm */}
+        <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 2.5 } }}>
+          <Stack spacing={2.5}>
+            {/* 1. Compact Command Bar (Year + Category + Horizontal Celebrity Rail) */}
             <SelectorBar
               celebrities={allCelebrities}
               flightsByCelebrity={flightsByCelebrity}
@@ -398,7 +395,7 @@ export function App() {
               onDeleteCelebrity={handleDeleteCelebrity}
             />
 
-            {/* 2. Animated Map */}
+            {/* 2. HERO: Animated Infinite World Map immediately visible above the fold */}
             <Box ref={mapSectionRef}>
               <FlightMap
                 celebrity={celebrity}
@@ -412,7 +409,7 @@ export function App() {
               />
             </Box>
 
-            {/* 2b. Transparency Banner */}
+            {/* 3. Transparent Data Scope Strip */}
             <TransparencyBanner
               celebrity={celebrity}
               yearFilter={yearFilter}
@@ -426,7 +423,7 @@ export function App() {
               onOpenMethodology={() => setShowMethodology(true)}
             />
 
-            {/* 3. Carbon Comparison & Charts */}
+            {/* 4. Asymmetric Editorial Carbon Impact & French Citizen Comparator */}
             <CarbonComparison
               celebrities={allCelebrities}
               flightsByCelebrity={flightsByCelebrity}
@@ -439,7 +436,7 @@ export function App() {
               onSelectCelebrity={handleSelectCelebrity}
             />
 
-            {/* 4. Data Table */}
+            {/* 5. Sortable & Filterable Flight Log Table */}
             <FlightsTable
               celebrity={celebrity}
               flights={flights}
@@ -464,12 +461,18 @@ export function App() {
                 }}
               >
                 <Stack direction="row" spacing={1.25} sx={{ alignItems: 'flex-start' }}>
-                  <InfoOutlinedIcon fontSize="small" color="primary" sx={{ mt: 0.2 }} />
-                  <Typography variant="caption" color="text.secondary">
-                    <strong>JetTrace</strong> — Interface Material UI hébergée gratuitement sur
-                    Vercel. Empreinte française de référence : <strong>8,3 t CO₂eq/an</strong> (SDES
-                    2025). Les bilans annuels ADS-B s’appuient sur les observatoires publics
-                    (JetSpy, ClimateJets, MyClimate, Yard).
+                  <InfoOutlinedIcon
+                    fontSize="small"
+                    color="primary"
+                    aria-hidden="true"
+                    sx={{ mt: 0.15 }}
+                  />
+                  <Typography variant="caption" color="text.secondary" sx={{ maxWidth: 820 }}>
+                    <strong>JetTrace</strong> — Empreinte française de référence :{' '}
+                    <strong>8,3 t CO₂eq/an</strong> (SDES 2025). Les volumes annuels ADS-B proviennent
+                    des observatoires publics (JetSpy, ClimateJets, MyClimate, Yard). Les
+                    personnalités ajoutées et fichiers importés restent stockés localement dans
+                    votre navigateur.
                   </Typography>
                 </Stack>
                 <Button
@@ -478,7 +481,7 @@ export function App() {
                   onClick={() => setShowMethodology(true)}
                   sx={{ flexShrink: 0 }}
                 >
-                  Voir les formules
+                  Méthodologie et formules
                 </Button>
               </Stack>
             </Paper>

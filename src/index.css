@@ -2,14 +2,41 @@
   box-sizing: border-box;
 }
 
+html {
+  font-size: 16px;
+}
+
 body {
   margin: 0;
-  font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
 
 .font-mono-num {
-  font-family: 'Roboto Mono', ui-monospace, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* Visible accessible focus ring across interactive elements */
+:focus-visible {
+  outline: 2px solid #0f3d6e;
+  outline-offset: 2px;
+}
+
+/* Clean hidden scrollbar for horizontal celebrity rail (arrow buttons + wheel/touch handle scroll) */
+.jettrace-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.jettrace-rail::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

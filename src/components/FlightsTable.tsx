@@ -296,8 +296,10 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
                   {includeNonCo2 ? 'CO₂ éq.' : 'CO₂ direct'}
                 </TableSortLabel>
               </TableCell>
-              <TableCell align="right">Éq. Français</TableCell>
-              <TableCell>Contexte / Remarque</TableCell>
+              <TableCell sx={{ display: { xs: 'none', lg: 'table-cell' } }} align="right">
+                Éq. Français
+              </TableCell>
+              <TableCell>Contexte</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -387,17 +389,22 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
 
                     <TableCell
                       align="right"
-                      sx={{ whiteSpace: 'nowrap', fontWeight: 600, color: 'error.main' }}
+                      sx={{
+                        whiteSpace: 'nowrap',
+                        fontWeight: 600,
+                        color: 'error.main',
+                        display: { xs: 'none', lg: 'table-cell' },
+                      }}
                       className="font-mono-num"
                     >
                       {formatFrenchEquivalent(co2)}
                     </TableCell>
 
-                    <TableCell sx={{ maxWidth: 280 }}>
-                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <TableCell sx={{ maxWidth: { xs: 190, lg: 240, xl: 300 } }}>
+                      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                         {flight.isUltraShort && (
                           <Chip
-                            icon={<WarningAmberIcon sx={{ fontSize: 13 }} />}
+                            icon={<WarningAmberIcon sx={{ fontSize: 13 }} aria-hidden="true" />}
                             label="Court"
                             size="small"
                             color="error"
@@ -405,7 +412,7 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
                             sx={{ height: 20, fontSize: 10, flexShrink: 0 }}
                           />
                         )}
-                        <Typography variant="body2" noWrap title={flight.note}>
+                        <Typography variant="body2" noWrap title={flight.note} sx={{ fontSize: '0.82rem' }}>
                           {flight.note}
                         </Typography>
                       </Stack>
