@@ -18,6 +18,8 @@ import {
   Stack,
   TextField,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
@@ -61,6 +63,9 @@ export const AddCelebrityModal: React.FC<AddCelebrityModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+
   const [name, setName] = useState('');
   const [category, setCategory] = useState<CelebrityCategory>('Sport');
   const [nationality, setNationality] = useState('France');
@@ -263,9 +268,13 @@ export const AddCelebrityModal: React.FC<AddCelebrityModalProps> = ({
       onClose={onClose}
       maxWidth="md"
       fullWidth
+      fullScreen={isMobile}
       aria-labelledby="add-celebrity-title"
     >
-      <form onSubmit={handleSubmit}>
+      <form
+        onSubmit={handleSubmit}
+        style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
+      >
         <DialogTitle id="add-celebrity-title">
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>

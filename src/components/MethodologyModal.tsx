@@ -10,6 +10,8 @@ import {
   IconButton,
   Stack,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
@@ -20,12 +22,16 @@ interface MethodologyModalProps {
 }
 
 export const MethodologyModal: React.FC<MethodologyModalProps> = ({ open, onClose }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+
   return (
     <Dialog
       open={open}
       onClose={onClose}
       maxWidth="md"
       fullWidth
+      fullScreen={isMobile}
       aria-labelledby="methodology-title"
     >
       <DialogTitle id="methodology-title">

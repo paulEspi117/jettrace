@@ -18,6 +18,8 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
@@ -52,6 +54,9 @@ export const ImportFlightsModal: React.FC<ImportFlightsModalProps> = ({
   onClose,
   onImportFlights,
 }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+
   const [targetId, setTargetId] = useState(activeCelebrityId);
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace');
   const [rawText, setRawText] = useState('');
@@ -115,6 +120,7 @@ export const ImportFlightsModal: React.FC<ImportFlightsModalProps> = ({
       onClose={onClose}
       maxWidth="sm"
       fullWidth
+      fullScreen={isMobile}
       aria-labelledby="import-flights-title"
     >
       <DialogTitle id="import-flights-title">

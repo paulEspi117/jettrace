@@ -253,15 +253,15 @@ export function App() {
             zIndex: 1100,
           }}
         >
-          <Container maxWidth="xl">
-            <Toolbar disableGutters sx={{ gap: 1.5, minHeight: { xs: 58, sm: 62 } }}>
+          <Container maxWidth="xl" sx={{ px: { xs: 1.5, sm: 3 } }}>
+            <Toolbar disableGutters sx={{ gap: { xs: 0.75, sm: 1.5 }, minHeight: { xs: 54, sm: 62 } }}>
               {/* Brand */}
-              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', flexGrow: 1, minWidth: 0 }}>
+              <Stack direction="row" spacing={{ xs: 0.9, sm: 1.25 }} sx={{ alignItems: 'center', flexGrow: 1, minWidth: 0 }}>
                 <Box
                   aria-hidden="true"
                   sx={{
-                    width: 34,
-                    height: 34,
+                    width: { xs: 30, sm: 34 },
+                    height: { xs: 30, sm: 34 },
                     borderRadius: 2,
                     bgcolor: 'primary.main',
                     color: 'primary.contrastText',
@@ -271,11 +271,11 @@ export function App() {
                     flexShrink: 0,
                   }}
                 >
-                  <FlightTakeoffIcon sx={{ fontSize: 19 }} />
+                  <FlightTakeoffIcon sx={{ fontSize: { xs: 17, sm: 19 } }} />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
                   <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline' }}>
-                    <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.1 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.1, fontSize: { xs: '1rem', sm: '1.15rem' } }}>
                       JetTrace
                     </Typography>
                     <Typography
@@ -299,14 +299,25 @@ export function App() {
               </Stack>
 
               {/* Toolbar Actions */}
-              <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+              <Stack direction="row" spacing={{ xs: 0.5, sm: 1 }} sx={{ alignItems: 'center', flexShrink: 0 }}>
                 <Button
                   variant="contained"
                   size="small"
                   startIcon={<PersonAddIcon aria-hidden="true" />}
                   onClick={handleOpenAddModal}
+                  sx={{
+                    px: { xs: 1.1, sm: 1.75 },
+                    whiteSpace: 'nowrap',
+                    minWidth: 0,
+                    '& .MuiButton-startIcon': { mr: { xs: 0.5, sm: 1 } },
+                  }}
                 >
-                  Ajouter une star
+                  <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                    Ajouter une star
+                  </Box>
+                  <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                    Ajouter
+                  </Box>
                 </Button>
 
                 <Button
@@ -314,7 +325,7 @@ export function App() {
                   size="small"
                   startIcon={<UploadFileIcon aria-hidden="true" />}
                   onClick={() => setShowImportModal(true)}
-                  sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
+                  sx={{ display: { xs: 'none', sm: 'inline-flex' }, whiteSpace: 'nowrap' }}
                 >
                   Importer CSV/JSON
                 </Button>
@@ -330,11 +341,16 @@ export function App() {
                       />
                     }
                     label={
-                      <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                        Hors-CO₂ ×1,9
+                      <Typography variant="caption" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                          Hors-CO₂ ×1,9
+                        </Box>
+                        <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }} className="font-mono-num">
+                          ×1,9
+                        </Box>
                       </Typography>
                     }
-                    sx={{ ml: 0.25, mr: 0.25 }}
+                    sx={{ ml: { xs: 0, sm: 0.25 }, mr: { xs: 0, sm: 0.25 } }}
                   />
                 </Tooltip>
 
@@ -343,7 +359,7 @@ export function App() {
                   size="small"
                   startIcon={<MenuBookIcon aria-hidden="true" />}
                   onClick={() => setShowMethodology(true)}
-                  sx={{ display: { xs: 'none', md: 'inline-flex' } }}
+                  sx={{ display: { xs: 'none', md: 'inline-flex' }, whiteSpace: 'nowrap' }}
                 >
                   Méthodologie
                 </Button>
@@ -360,7 +376,7 @@ export function App() {
                     color="primary"
                     aria-label="Changer le thème clair ou sombre"
                     onClick={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
-                    sx={{ border: '1px solid', borderColor: 'divider' }}
+                    sx={{ border: '1px solid', borderColor: 'divider', flexShrink: 0 }}
                   >
                     {themeMode === 'light' ? (
                       <DarkModeIcon fontSize="small" />

@@ -305,9 +305,14 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
             {/* Proportional Comparison Bars — Vector Icons Only (Zero Emojis) */}
             <Stack spacing={1.75}>
               <Box>
-                <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 0.6 }}>
-                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                    <FlightIcon sx={{ fontSize: 16, color: 'warning.main' }} aria-hidden="true" />
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  useFlexGap
+                  sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', mb: 0.6 }}
+                >
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <FlightIcon sx={{ fontSize: 16, color: 'warning.main', flexShrink: 0 }} aria-hidden="true" />
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>
                       {celebrity.name} — Jet privé ({yearFilter === 'all' ? 'moyenne annuelle' : yearFilter})
                     </Typography>
@@ -316,7 +321,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
                     variant="body2"
                     color="warning.main"
                     className="font-mono-num"
-                    sx={{ fontWeight: 700 }}
+                    sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}
                   >
                     {formatNumberFR(yearFilter === 'all' ? stats.totalCo2 / 5 : stats.totalCo2, 1)} t/an
                   </Typography>
@@ -330,9 +335,14 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
               </Box>
 
               <Box>
-                <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 0.6 }}>
-                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                    <PersonOutlineIcon sx={{ fontSize: 16, color: 'success.main' }} aria-hidden="true" />
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  useFlexGap
+                  sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', mb: 0.6 }}
+                >
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <PersonOutlineIcon sx={{ fontSize: 16, color: 'success.main', flexShrink: 0 }} aria-hidden="true" />
                     <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
                       Français moyen (logement, alimentation, transports et biens)
                     </Typography>
@@ -341,7 +351,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
                     variant="body2"
                     color="success.main"
                     className="font-mono-num"
-                    sx={{ fontWeight: 700 }}
+                    sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}
                   >
                     8,3 t/an ({formatNumberFR(100 / Math.max(1, stats.frenchRatio), 1)}%)
                   </Typography>
@@ -355,9 +365,14 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
               </Box>
 
               <Box>
-                <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 0.6 }}>
-                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                    <TrackChangesIcon sx={{ fontSize: 16, color: 'primary.main' }} aria-hidden="true" />
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  useFlexGap
+                  sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', mb: 0.6 }}
+                >
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <TrackChangesIcon sx={{ fontSize: 16, color: 'primary.main', flexShrink: 0 }} aria-hidden="true" />
                     <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
                       Objectif Accord de Paris 2050 par habitant
                     </Typography>
@@ -366,7 +381,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
                     variant="body2"
                     color="primary.main"
                     className="font-mono-num"
-                    sx={{ fontWeight: 700 }}
+                    sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}
                   >
                     2,0 t/an (×{formatNumberFR(stats.parisRatio, 0)})
                   </Typography>
@@ -450,7 +465,11 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
 
       {/* Global Ranking Leaderboard (Full-width 2-column desktop layout) */}
       <Paper elevation={1} sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 3 }}>
-        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={{ xs: 0.25, sm: 1 }}
+          sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}
+        >
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <EmojiEventsIcon color="warning" fontSize="small" aria-hidden="true" />
             <Typography variant="h6">
@@ -527,7 +546,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
                       {item.celebrity.aircraft.model.split(' ')[0]}
                     </Typography>
                   </Stack>
-                  <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
+                  <Stack direction="row" spacing={{ xs: 1, sm: 1.5 }} sx={{ alignItems: 'center', flexShrink: 0 }}>
                     <Typography variant="caption" color="text.secondary" className="font-mono-num">
                       {item.count} vols
                     </Typography>
@@ -535,7 +554,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
                       variant="caption"
                       color="warning.main"
                       className="font-mono-num"
-                      sx={{ fontWeight: 700, minWidth: 58, textAlign: 'right' }}
+                      sx={{ fontWeight: 700, minWidth: { xs: 48, sm: 58 }, textAlign: 'right' }}
                     >
                       {formatNumberFR(item.co2, 0)} t
                     </Typography>

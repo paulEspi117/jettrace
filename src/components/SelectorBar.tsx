@@ -80,15 +80,24 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
       {/* Top row: Compact Year selector + Category filter + Add CTA */}
       <Stack
         direction={{ xs: 'column', lg: 'row' }}
-        spacing={1.5}
+        spacing={{ xs: 1, sm: 1.5 }}
         sx={{
           justifyContent: 'space-between',
-          alignItems: { xs: 'flex-start', lg: 'center' },
-          pb: 1.5,
+          alignItems: { xs: 'stretch', lg: 'center' },
+          pb: { xs: 1.25, sm: 1.5 },
         }}
       >
-        <Stack direction="row" spacing={1.25} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          className="jettrace-rail"
+          sx={{ alignItems: 'center', overflowX: 'auto', maxWidth: '100%' }}
+        >
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ fontWeight: 600, display: { xs: 'none', sm: 'block' }, flexShrink: 0 }}
+          >
             Période
           </Typography>
 
@@ -100,15 +109,37 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
             onChange={(_e, val) => {
               if (val !== null) onSelectYear(val as YearFilter);
             }}
-            sx={{ flexWrap: 'wrap' }}
+            sx={{ flexWrap: 'nowrap', flexShrink: 0 }}
           >
             {YEARS.map((yr) => (
-              <ToggleButton key={yr} value={yr} sx={{ px: 1.4, fontFamily: 'JetBrains Mono' }}>
+              <ToggleButton
+                key={yr}
+                value={yr}
+                sx={{
+                  px: { xs: 1, sm: 1.4 },
+                  py: { xs: 0.45, sm: 0.5 },
+                  fontSize: { xs: '0.76rem', sm: '0.82rem' },
+                  fontFamily: 'JetBrains Mono',
+                }}
+              >
                 {yr}
               </ToggleButton>
             ))}
-            <ToggleButton value="all" sx={{ px: 1.5 }}>
-              2022–2026
+            <ToggleButton
+              value="all"
+              sx={{
+                px: { xs: 1.1, sm: 1.5 },
+                py: { xs: 0.45, sm: 0.5 },
+                fontSize: { xs: '0.76rem', sm: '0.82rem' },
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                2022–2026
+              </Box>
+              <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                Tout
+              </Box>
             </ToggleButton>
           </ToggleButtonGroup>
         </Stack>
@@ -116,8 +147,13 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
         <Stack
           direction="row"
           spacing={0.75}
-          useFlexGap
-          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+          className="jettrace-rail"
+          sx={{
+            alignItems: 'center',
+            flexWrap: { xs: 'nowrap', sm: 'wrap' },
+            overflowX: { xs: 'auto', sm: 'visible' },
+            maxWidth: '100%',
+          }}
         >
           {CATEGORIES.map((cat) => {
             const active = categoryFilter === cat;
@@ -129,6 +165,7 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
                 color={active ? 'primary' : 'default'}
                 variant={active ? 'filled' : 'outlined'}
                 onClick={() => onSelectCategory(cat)}
+                sx={{ flexShrink: 0 }}
               />
             );
           })}
@@ -140,7 +177,7 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
             size="small"
             startIcon={<PersonAddIcon aria-hidden="true" />}
             onClick={onOpenAddModal}
-            sx={{ minHeight: 30, py: 0.25 }}
+            sx={{ minHeight: 30, py: 0.25, display: { xs: 'none', sm: 'inline-flex' }, flexShrink: 0 }}
           >
             Nouvelle star
           </Button>
@@ -206,9 +243,9 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
                 sx={{
                   scrollSnapAlign: 'start',
                   flexShrink: 0,
-                  minWidth: 196,
-                  px: 1.5,
-                  py: 1.1,
+                  minWidth: { xs: 172, sm: 196 },
+                  px: { xs: 1.25, sm: 1.5 },
+                  py: { xs: 0.95, sm: 1.1 },
                   borderRadius: 2.5,
                   cursor: 'pointer',
                   border: '1.5px solid',

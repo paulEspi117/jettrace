@@ -151,7 +151,7 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
   return (
     <Paper elevation={1} sx={{ borderRadius: 3, overflow: 'hidden' }}>
       {/* Header & Controls */}
-      <Box sx={{ p: 2.5 }}>
+      <Box sx={{ p: { xs: 1.75, sm: 2.5 } }}>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={2}
@@ -245,8 +245,182 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
 
       <Divider />
 
-      {/* MUI Table */}
-      <TableContainer>
+      {/* Mobile Sort Bar (xs/sm only) */}
+      <Box
+        sx={{
+          display: { xs: 'flex', md: 'none' },
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1,
+          px: 1.75,
+          py: 1,
+          bgcolor: 'action.hover',
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+        }}
+      >
+        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+          Trier :
+        </Typography>
+        <Stack direction="row" spacing={0.5} className="jettrace-rail" sx={{ overflowX: 'auto' }}>
+          {(
+            [
+              { key: 'date', label: 'Date' },
+              { key: 'co2', label: 'CO₂' },
+              { key: 'distanceKm', label: 'Distance' },
+              { key: 'durationMin', label: 'Durée' },
+            ] as const
+          ).map((item) => {
+            const active = sortKey === item.key;
+            return (
+              <Chip
+                key={item.key}
+                label={`${item.label}${active ? (sortAsc ? ' ↑' : ' ↓') : ''}`}
+                size="small"
+                color={active ? 'primary' : 'default'}
+                variant={active ? 'filled' : 'outlined'}
+                onClick={() => handleSort(item.key)}
+                sx={{ height: 24, fontSize: 11, flexShrink: 0 }}
+              />
+            );
+          })}
+        </Stack>
+      </Box>
+
+      {/* Mobile Card List View (xs/sm — zero horizontal scroll) */}
+      <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+        {filteredAndSorted.length === 0 ? (
+          <Box sx={{ py: 5, px: 2, textAlign: 'center' }}>
+            <Typography variant="body2" color="text.secondary">
+              Aucun vol ne correspond à votre recherche.
+            </Typography>
+          </Box>
+        ) : (
+          <Stack divider={<Divider />}>
+            {filteredAndSorted.map((flight) => {
+              const co2 = getFlightCo2(flight, includeNonCo2);
+              const isSelected = flight.id === selectedFlightId;
+              return (
+                <Box
+                  key={flight.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    onSelectFlight(isSelected ? null : flight.id);
+                    if (!isSelected) onScrollToMap();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectFlight(isSelected ? null : flight.id);
+                      if (!isSelected) onScrollToMap();
+                    }
+                  }}
+                  sx={{
+                    px: 1.75,
+                    py: 1.5,
+                    cursor: 'pointer',
+                    bgcolor: isSelected ? 'action.selected' : 'transparent',
+                    borderLeft: isSelected ? '3px solid' : '3px solid transparent',
+                    borderLeftColor: isSelected ? 'warning.main' : 'transparent',
+                    '&:active': { bgcolor: 'action.hover' },
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 0.75 }}
+                  >
+                    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                      {isSelected && <PlaceIcon sx={{ fontSize: 15 }} color="warning" />}
+                      <Typography variant="caption" color="text.secondary" className="font-mono-num" sx={{ fontWeight: 600 }}>
+                        {formatDateFR(flight.date)}
+                      </Typography>
+                    </Stack>
+
+                    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                      {flight.isUltraShort && (
+                        <Chip
+                          icon={<WarningAmberIcon sx={{ fontSize: 12 }} aria-hidden="true" />}
+                          label="Court"
+                          size="small"
+                          color="error"
+                          variant="outlined"
+                          sx={{ height: 19, fontSize: 10 }}
+                        />
+                      )}
+                      <Typography
+                        variant="subtitle2"
+                        color="warning.main"
+                        className="font-mono-num"
+                        sx={{ fontWeight: 700 }}
+                      >
+                        {formatNumberFR(co2, 1)} t CO₂
+                      </Typography>
+                    </Stack>
+                  </Stack>
+
+                  <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Chip
+                      label={flight.from.code}
+                      size="small"
+                      color="primary"
+                      variant="outlined"
+                      sx={{ height: 20, fontSize: 11, fontFamily: 'JetBrains Mono', fontWeight: 700 }}
+                    />
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {flight.from.city}
+                    </Typography>
+                    <ArrowForwardIcon sx={{ fontSize: 14, color: 'text.disabled' }} />
+                    <Chip
+                      label={flight.to.code}
+                      size="small"
+                      color="warning"
+                      variant="outlined"
+                      sx={{ height: 20, fontSize: 11, fontFamily: 'JetBrains Mono', fontWeight: 700 }}
+                    />
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {flight.to.city}
+                    </Typography>
+                  </Stack>
+
+                  {flight.note && (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        mt: 0.5,
+                      }}
+                    >
+                      {flight.note}
+                    </Typography>
+                  )}
+
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    useFlexGap
+                    className="font-mono-num"
+                    sx={{ flexWrap: 'wrap', mt: 0.75, color: 'text.secondary' }}
+                  >
+                    <Typography variant="caption">{formatNumberFR(flight.distanceKm)} km</Typography>
+                    <Typography variant="caption">· {formatDuration(flight.durationMin)}</Typography>
+                    <Typography variant="caption" color="error.main" sx={{ fontWeight: 600 }}>
+                      · ≈ {formatFrenchEquivalent(co2)} FR
+                    </Typography>
+                  </Stack>
+                </Box>
+              );
+            })}
+          </Stack>
+        )}
+      </Box>
+
+      {/* Desktop MUI Table (md+) */}
+      <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
         <Table size="small" aria-label="Journal détaillé des trajets">
           <TableHead>
             <TableRow>

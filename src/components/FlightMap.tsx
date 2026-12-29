@@ -232,6 +232,10 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     lastY: number;
   }>({ active: false, moved: false, lastX: 0, lastY: 0 });
 
+  // Multi-touch pointer tracking for pinch-to-zoom on smartphones/tablets
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{ dist: number; midX: number; midY: number } | null>(null);
+
   useEffect(() => {
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
@@ -991,17 +995,33 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     return null;
   };
 
-  // Pointer drag handlers — ZERO BOUNDARIES in both X and Y!
+  // Pointer drag & multi-touch pinch-to-zoom handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      active: true,
-      moved: false,
-      lastX: e.clientX,
-      lastY: e.clientY,
-    };
-    setIsDragging(true);
-    setHoverInfo(null);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 1) {
+      pinchRef.current = null;
+      dragRef.current = {
+        active: true,
+        moved: false,
+        lastX: e.clientX,
+        lastY: e.clientY,
+      };
+      setIsDragging(true);
+      setHoverInfo(null);
+    } else if (pointersRef.current.size === 2) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchRef.current = {
+        dist: Math.max(10, dist),
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+      };
+      dragRef.current.active = true;
+      dragRef.current.moved = true;
+      setHoverInfo(null);
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1009,8 +1029,94 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
 
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Two-finger pinch-to-zoom + simultaneous pan
+    if (pointersRef.current.size >= 2) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const midClientX = (pts[0].x + pts[1].x) / 2;
+      const midClientY = (pts[0].y + pts[1].y) / 2;
+
+      if (pinchRef.current) {
+        const rawFactor = dist / pinchRef.current.dist;
+        const factor = Math.max(0.75, Math.min(1.35, rawFactor));
+        const dx = midClientX - pinchRef.current.midX;
+        const dy = midClientY - pinchRef.current.midY;
+        const midX = midClientX - rect.left;
+        const midY = midClientY - rect.top;
+
+        if (followPlaneRef.current) {
+          setFollowPlane(false);
+        }
+
+        const { width, height } = sizeRef.current;
+        if (viewModeRef.current === 'infinite2d') {
+          const cam = cameraRef.current;
+          const oldDim = get2DWorldDimensions(width, height, cam.zoom);
+          // Pan by midpoint translation first
+          const pannedLng = wrapSigned(cam.centerLng - (dx / oldDim.worldW) * 360, 360);
+          const pannedLat = clampLatFor2D(
+            cam.centerLat + (dy / oldDim.worldH) * 180,
+            width,
+            height,
+            cam.zoom
+          );
+          // Anchor zoom around pinch midpoint
+          const anchorLng = wrapSigned(
+            pannedLng + ((midX - width / 2) / oldDim.worldW) * 360,
+            360
+          );
+          const anchorLat = Math.max(
+            -90,
+            Math.min(90, pannedLat - ((midY - height / 2) / oldDim.worldH) * 180)
+          );
+
+          const nextZoom = Math.max(1.0, Math.min(12, cam.zoom * factor));
+          const newDim = get2DWorldDimensions(width, height, nextZoom);
+          cam.zoom = nextZoom;
+          cam.centerLng = wrapSigned(
+            anchorLng - ((midX - width / 2) / newDim.worldW) * 360,
+            360
+          );
+          cam.centerLat = clampLatFor2D(
+            anchorLat + ((midY - height / 2) / newDim.worldH) * 180,
+            width,
+            height,
+            nextZoom
+          );
+          setCameraLabel({
+            lng: Math.round(cam.centerLng),
+            lat: Math.round(cam.centerLat),
+            zoom: Number(nextZoom.toFixed(1)),
+          });
+        } else {
+          const nextZoom = Math.max(0.7, Math.min(5, globeRef.current.zoom * factor));
+          globeRef.current.zoom = nextZoom;
+          const sensitivity = 0.35 / Math.max(0.7, nextZoom);
+          globeRef.current.rotLng = wrapSigned(globeRef.current.rotLng + dx * sensitivity, 360);
+          globeRef.current.rotLat = Math.max(
+            -82,
+            Math.min(82, globeRef.current.rotLat - dy * sensitivity)
+          );
+          setCameraLabel({
+            lng: Math.round(wrapSigned(-globeRef.current.rotLng, 360)),
+            lat: Math.round(-globeRef.current.rotLat),
+            zoom: Number(nextZoom.toFixed(1)),
+          });
+        }
+      }
+
+      pinchRef.current = { dist, midX: midClientX, midY: midClientY };
+      return;
+    }
+
     if (!dragRef.current.active) {
-      setHoverInfo(hitTest2D(mx, my));
+      if (e.pointerType === 'mouse') {
+        setHoverInfo(hitTest2D(mx, my));
+      }
       return;
     }
 
@@ -1058,7 +1164,20 @@ export const FlightMap: React.FC<FlightMapProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointersRef.current.delete(e.pointerId);
+
+    // If one finger remains after a 2-finger pinch, smoothly resume single-finger drag
+    if (pointersRef.current.size === 1) {
+      const remaining = Array.from(pointersRef.current.values())[0];
+      pinchRef.current = null;
+      dragRef.current.lastX = remaining.x;
+      dragRef.current.lastY = remaining.y;
+      dragRef.current.moved = true;
+      return;
+    }
+
     const wasMoved = dragRef.current.moved;
+    pinchRef.current = null;
     dragRef.current.active = false;
     setIsDragging(false);
 
@@ -1190,7 +1309,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
         ref={containerRef}
         sx={{
           position: 'relative',
-          height: { xs: 440, sm: 500, lg: 530 },
+          height: { xs: 380, sm: 480, lg: 530 },
           width: '100%',
           overflow: 'hidden',
           userSelect: 'none',
@@ -1202,6 +1321,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
           onPointerLeave={() => {
             if (!dragRef.current.active) setHoverInfo(null);
           }}
@@ -1273,41 +1393,54 @@ export const FlightMap: React.FC<FlightMapProps> = ({
           elevation={4}
           sx={{
             position: 'absolute',
-            top: 14,
-            left: 14,
+            top: { xs: 10, sm: 14 },
+            left: { xs: 10, sm: 14 },
             zIndex: 500,
-            px: 1.75,
-            py: 1.25,
-            maxWidth: { xs: 'calc(100% - 28px)', sm: 370 },
+            px: { xs: 1.25, sm: 1.75 },
+            py: { xs: 0.85, sm: 1.25 },
+            maxWidth: { xs: 'calc(100% - 122px)', sm: 370 },
             backdropFilter: 'blur(8px)',
             bgcolor: isDark ? 'rgba(30, 30, 30, 0.9)' : 'rgba(255, 255, 255, 0.92)',
           }}
         >
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+          <Stack direction="row" spacing={{ xs: 1, sm: 1.5 }} sx={{ alignItems: 'center' }}>
             <Avatar
               sx={{
-                width: 38,
-                height: 38,
+                width: { xs: 30, sm: 38 },
+                height: { xs: 30, sm: 38 },
                 bgcolor: celebrity.accentColor,
-                fontSize: 13,
+                fontSize: { xs: 11, sm: 13 },
                 fontWeight: 700,
+                flexShrink: 0,
               }}
             >
               {celebrity.initials}
             </Avatar>
             <Box sx={{ minWidth: 0 }}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Typography variant="subtitle1" noWrap sx={{ fontWeight: 700 }}>
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                <Typography
+                  variant="subtitle1"
+                  noWrap
+                  sx={{ fontWeight: 700, fontSize: { xs: '0.88rem', sm: '1rem' } }}
+                >
                   {celebrity.name}
                 </Typography>
                 <Chip
-                  label={yearFilter === 'all' ? '2022–2026' : yearFilter}
+                  label={yearFilter === 'all' ? '22–26' : yearFilter}
                   size="small"
                   color="primary"
-                  sx={{ height: 20, fontSize: 11, fontFamily: 'Roboto Mono' }}
+                  sx={{ height: 19, fontSize: 10.5, fontFamily: 'JetBrains Mono', flexShrink: 0 }}
                 />
               </Stack>
-              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary' }}>
+              <Stack
+                direction="row"
+                spacing={0.5}
+                sx={{
+                  alignItems: 'center',
+                  color: 'text.secondary',
+                  display: { xs: 'none', sm: 'flex' },
+                }}
+              >
                 <FlightIcon sx={{ fontSize: 13 }} />
                 <Typography variant="caption" noWrap>
                   {celebrity.aircraft.model} ·{' '}
@@ -1325,8 +1458,8 @@ export const FlightMap: React.FC<FlightMapProps> = ({
           spacing={1}
           sx={{
             position: 'absolute',
-            top: 14,
-            right: 14,
+            top: { xs: 10, sm: 14 },
+            right: { xs: 10, sm: 14 },
             zIndex: 500,
             alignItems: 'flex-end',
           }}
@@ -1433,13 +1566,23 @@ export const FlightMap: React.FC<FlightMapProps> = ({
                 if (val) setViewMode(val as MapViewMode);
               }}
             >
-              <ToggleButton value="infinite2d" sx={{ px: 1.25, py: 0.5, fontSize: 11, gap: 0.6 }}>
+              <ToggleButton value="infinite2d" sx={{ px: { xs: 0.9, sm: 1.25 }, py: 0.5, fontSize: 11, gap: 0.5 }}>
                 <MapIcon sx={{ fontSize: 15 }} />
-                Carte infinie
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                  Carte infinie
+                </Box>
+                <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                  2D
+                </Box>
               </ToggleButton>
-              <ToggleButton value="globe3d" sx={{ px: 1.25, py: 0.5, fontSize: 11, gap: 0.6 }}>
+              <ToggleButton value="globe3d" sx={{ px: { xs: 0.9, sm: 1.25 }, py: 0.5, fontSize: 11, gap: 0.5 }}>
                 <PublicIcon sx={{ fontSize: 15 }} />
-                Globe 3D
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                  Globe 3D
+                </Box>
+                <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                  3D
+                </Box>
               </ToggleButton>
             </ToggleButtonGroup>
           </Paper>
@@ -1448,7 +1591,13 @@ export const FlightMap: React.FC<FlightMapProps> = ({
         {/* BOTTOM-RIGHT ZOOM & COORDINATES DOCK */}
         <Stack
           spacing={1}
-          sx={{ position: 'absolute', bottom: 14, right: 14, zIndex: 500, alignItems: 'flex-end' }}
+          sx={{
+            position: 'absolute',
+            bottom: { xs: 10, sm: 14 },
+            right: { xs: 10, sm: 14 },
+            zIndex: 500,
+            alignItems: 'flex-end',
+          }}
         >
           <Paper
             elevation={3}
@@ -1474,6 +1623,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
           <Paper
             elevation={2}
             sx={{
+              display: { xs: 'none', sm: 'block' },
               px: 1.25,
               py: 0.4,
               bgcolor: isDark ? 'rgba(30, 30, 30, 0.85)' : 'rgba(255, 255, 255, 0.88)',
@@ -1519,13 +1669,13 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             elevation={5}
             sx={{
               position: 'absolute',
-              bottom: 14,
-              left: 14,
-              right: { xs: 80, sm: 'auto' },
+              bottom: { xs: 10, sm: 14 },
+              left: { xs: 10, sm: 14 },
+              right: { xs: 60, sm: 'auto' },
               maxWidth: { sm: 420 },
               zIndex: 500,
-              px: 2,
-              py: 1.5,
+              px: { xs: 1.35, sm: 2 },
+              py: { xs: 1, sm: 1.5 },
               borderLeft: '4px solid',
               borderLeftColor: selectedFlightId
                 ? 'warning.main'
@@ -1536,14 +1686,14 @@ export const FlightMap: React.FC<FlightMapProps> = ({
               bgcolor: isDark ? 'rgba(30, 30, 30, 0.92)' : 'rgba(255, 255, 255, 0.95)',
             }}
           >
-            <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Typography variant="caption" className="font-mono-num" sx={{ fontWeight: 700 }}>
+            <Stack direction="row" spacing={0.75} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                <Typography variant="caption" className="font-mono-num" sx={{ fontWeight: 700, fontSize: { xs: 11, sm: 12 } }}>
                   {formatDateFR(focusedFlight.date)}
                 </Typography>
                 {selectedFlightId && (
                   <Chip
-                    label="Vol sélectionné"
+                    label="Sélectionné"
                     size="small"
                     color="warning"
                     sx={{ height: 18, fontSize: 10 }}
@@ -1554,16 +1704,16 @@ export const FlightMap: React.FC<FlightMapProps> = ({
               {focusedFlight.isUltraShort && (
                 <Chip
                   icon={<WarningAmberIcon sx={{ fontSize: 13 }} />}
-                  label="Vol ultra-court"
+                  label="Ultra-court"
                   size="small"
                   color="error"
                   variant="outlined"
-                  sx={{ height: 20, fontSize: 10 }}
+                  sx={{ height: 19, fontSize: 10 }}
                 />
               )}
             </Stack>
 
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mt: 0.5 }}>
+            <Typography variant="subtitle2" noWrap sx={{ fontWeight: 700, mt: 0.35, fontSize: { xs: '0.82rem', sm: '0.875rem' } }}>
               <Box component="span" className="font-mono-num" sx={{ color: 'primary.main' }}>
                 {focusedFlight.from.code}
               </Box>{' '}
@@ -1583,28 +1733,32 @@ export const FlightMap: React.FC<FlightMapProps> = ({
               variant="caption"
               color="text.secondary"
               noWrap
-              sx={{ display: 'block', mt: 0.25 }}
+              sx={{ display: { xs: 'none', sm: 'block' }, mt: 0.25 }}
             >
               {focusedFlight.note}
             </Typography>
 
             <Stack
               direction="row"
-              spacing={1}
+              spacing={0.75}
               useFlexGap
               className="font-mono-num"
-              sx={{ flexWrap: 'wrap', mt: 0.75 }}
+              sx={{ flexWrap: 'wrap', mt: 0.5 }}
             >
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: 11, sm: 12 } }}>
                 {formatNumberFR(focusedFlight.distanceKm)} km
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: 11, sm: 12 } }}>
                 · {formatDuration(focusedFlight.durationMin)}
               </Typography>
-              <Typography variant="caption" color="warning.main" sx={{ fontWeight: 700 }}>
+              <Typography variant="caption" color="warning.main" sx={{ fontWeight: 700, fontSize: { xs: 11, sm: 12 } }}>
                 · {formatNumberFR(getFlightCo2(focusedFlight, includeNonCo2), 1)} t CO₂
               </Typography>
-              <Typography variant="caption" color="error.main" sx={{ fontWeight: 600 }}>
+              <Typography
+                variant="caption"
+                color="error.main"
+                sx={{ fontWeight: 600, display: { xs: 'none', sm: 'inline' } }}
+              >
                 · ≈ {formatFrenchEquivalent(getFlightCo2(focusedFlight, includeNonCo2))} d’un
                 Français
               </Typography>
@@ -1613,11 +1767,58 @@ export const FlightMap: React.FC<FlightMapProps> = ({
         )}
       </Box>
 
+      {/* MOBILE LIVE TICKING COUNTERS STRIP (replaces hidden desktop top-right HUD) */}
+      <Box
+        sx={{
+          display: { xs: 'grid', md: 'none' },
+          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+          borderTop: '1px solid',
+          borderColor: 'divider',
+          bgcolor: 'action.hover',
+          px: 1.5,
+          py: 1,
+          gap: 1,
+        }}
+      >
+        <Box>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10.5, display: 'block' }}>
+            Vols
+          </Typography>
+          <Typography variant="caption" className="font-mono-num" sx={{ fontWeight: 700, fontSize: 12 }}>
+            {Math.min(flights.length, Math.ceil(progress))}/{flights.length}
+          </Typography>
+        </Box>
+        <Box>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10.5, display: 'block' }}>
+            Distance
+          </Typography>
+          <Typography variant="caption" color="primary.main" className="font-mono-num" sx={{ fontWeight: 700, fontSize: 12 }}>
+            {formatNumberFR(liveStats.distanceKm)} km
+          </Typography>
+        </Box>
+        <Box>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10.5, display: 'block' }}>
+            CO₂{includeNonCo2 ? 'éq' : ''}
+          </Typography>
+          <Typography variant="caption" color="warning.main" className="font-mono-num" sx={{ fontWeight: 700, fontSize: 12 }}>
+            {formatNumberFR(liveStats.co2Tonnes, 0)} t
+          </Typography>
+        </Box>
+        <Box>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10.5, display: 'block' }}>
+            Éq. FR
+          </Typography>
+          <Typography variant="caption" color="error.main" className="font-mono-num" sx={{ fontWeight: 700, fontSize: 12 }}>
+            {formatNumberFR(liveStats.frenchYears, 1)} ans
+          </Typography>
+        </Box>
+      </Box>
+
       <Divider />
 
       {/* PLAYBACK CONTROL BAR */}
-      <Box sx={{ px: 2.5, py: 1.5, bgcolor: 'background.paper' }}>
-        <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+      <Box sx={{ px: { xs: 1.5, sm: 2.5 }, py: { xs: 1.25, sm: 1.5 }, bgcolor: 'background.paper' }}>
+        <Stack direction="row" spacing={{ xs: 1, sm: 1.5 }} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <Button
             variant="contained"
             size="small"
@@ -1627,14 +1828,24 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             {isPlaying ? 'Pause' : isFinished ? 'Relancer' : 'Lecture'}
           </Button>
 
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<ReplayIcon />}
-            onClick={handleRestart}
-          >
-            Rejouer
-          </Button>
+          <Tooltip title="Rejouer l'animation depuis le début">
+            <Button
+              variant="outlined"
+              size="small"
+              aria-label="Rejouer l'animation"
+              startIcon={<ReplayIcon />}
+              onClick={handleRestart}
+              sx={{
+                minWidth: 0,
+                px: { xs: 1.1, sm: 1.75 },
+                '& .MuiButton-startIcon': { mr: { xs: 0, sm: 1 } },
+              }}
+            >
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                Rejouer
+              </Box>
+            </Button>
+          </Tooltip>
 
           <Tooltip title="Changer la vitesse d'animation">
             <Button
@@ -1643,6 +1854,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
               startIcon={<FastForwardIcon />}
               onClick={cycleSpeed}
               className="font-mono-num"
+              sx={{ minWidth: 0, px: { xs: 1.25, sm: 1.75 } }}
             >
               {speed}×
             </Button>
@@ -1651,8 +1863,14 @@ export const FlightMap: React.FC<FlightMapProps> = ({
           {/* MUI Slider for timeline */}
           <Stack
             direction="row"
-            spacing={2}
-            sx={{ alignItems: 'center', flex: 1, minWidth: 180, px: 1 }}
+            spacing={1.5}
+            sx={{
+              alignItems: 'center',
+              flex: { xs: '1 0 100%', md: 1 },
+              minWidth: { xs: '100%', md: 180 },
+              order: { xs: 3, md: 0 },
+              px: { xs: 0.5, sm: 1 },
+            }}
           >
             <Slider
               size="small"
@@ -1667,20 +1885,26 @@ export const FlightMap: React.FC<FlightMapProps> = ({
               variant="caption"
               color="text.secondary"
               className="font-mono-num"
-              sx={{ minWidth: 46, textAlign: 'right' }}
+              sx={{ minWidth: 42, textAlign: 'right' }}
             >
               {Math.min(flights.length, Math.floor(progress))}/{flights.length}
             </Typography>
           </Stack>
 
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', ml: { xs: 'auto', md: 0 } }}>
             <Button
               variant="outlined"
               size="small"
               startIcon={<VisibilityIcon />}
               onClick={handleShowAll}
+              sx={{ px: { xs: 1.1, sm: 1.75 }, minWidth: 0 }}
             >
-              Tout voir
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                Tout voir
+              </Box>
+              <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                Tout
+              </Box>
             </Button>
 
             <Button
@@ -1689,6 +1913,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
               color={followPlane ? 'primary' : 'inherit'}
               startIcon={<MyLocationIcon />}
               onClick={() => setFollowPlane((v) => !v)}
+              sx={{ px: { xs: 1.1, sm: 1.75 }, minWidth: 0 }}
             >
               Suivre
             </Button>
@@ -1712,24 +1937,24 @@ export const FlightMap: React.FC<FlightMapProps> = ({
 
         <Stack
           direction="row"
-          spacing={1.5}
+          spacing={1.25}
           useFlexGap
           sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
         >
-          <Stack direction="row" spacing={2.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+          <Stack direction="row" spacing={{ xs: 1.5, sm: 2.5 }} useFlexGap sx={{ flexWrap: 'wrap' }}>
             <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
               <Box sx={{ width: 16, height: 3, borderRadius: 1, bgcolor: celebrity.accentColor }} />
               <Typography variant="caption" color="text.secondary">
-                Trajet moyen / long-courrier
+                Moyen / long-courrier
               </Typography>
             </Stack>
             <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
               <Box sx={{ width: 16, height: 0, borderTop: '2px dashed #d32f2f' }} />
               <Typography variant="caption" color="text.secondary">
-                Vol ultra-court (&lt; 500 km)
+                Ultra-court (&lt; 500 km)
               </Typography>
             </Stack>
-            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', display: { xs: 'none', sm: 'flex' } }}>
               <AllInclusiveIcon sx={{ fontSize: 15, color: 'primary.main' }} />
               <Typography variant="caption" color="text.secondary">
                 Défilement horizontal infini (Est ↔ Ouest · Chine ↔ États-Unis)
@@ -1737,7 +1962,12 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             </Stack>
           </Stack>
           <Typography variant="caption" color="text.disabled">
-            Glissez dans toutes les directions · Molette pour zoomer
+            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+              Glissez pour explorer · Molette pour zoomer
+            </Box>
+            <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+              Glissez · Pincez à 2 doigts pour zoomer
+            </Box>
           </Typography>
         </Stack>
       </Box>
