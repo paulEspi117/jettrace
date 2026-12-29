@@ -45,7 +45,7 @@ import { AddCelebrityModal } from './components/AddCelebrityModal';
 import { ImportFlightsModal } from './components/ImportFlightsModal';
 
 export function App() {
-  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
+  const [themeMode, setThemeMode] = useState<ThemeMode>('dark');
   const [customCelebrities, setCustomCelebrities] = useState<Celebrity[]>(() =>
     loadCustomCelebrities()
   );
