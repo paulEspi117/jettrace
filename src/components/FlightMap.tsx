@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { geoGraticule10, geoOrthographic, geoPath } from 'd3-geo';
+import { geoEquirectangular, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
-import type { FeatureCollection, Position } from 'geojson';
+import type { FeatureCollection } from 'geojson';
 import worldAtlas from 'world-atlas/countries-110m.json';
 import {
   Avatar,
@@ -85,35 +85,15 @@ const COUNTRIES_GEO = feature(
 /**
  * Pre-compile all world country polygons into a single Path2D in normalized world space:
  * x in [0, 360] (lng + 180), y in [0, 180] (90 - lat).
- * Rendering any wrapped tile (tx, ty) then takes <0.3ms via canvas transform!
+ * Using d3-geo's geoEquirectangular() performs exact spherical antimeridian cutting
+ * on Russia (Chukotka), Fiji, and Antarctica so NO horizontal lines ever cross the map!
  */
 function buildNormalizedWorldPath(): Path2D {
-  const path = new Path2D();
-
-  const traceRing = (ring: Position[]) => {
-    if (ring.length === 0) return;
-    for (let i = 0; i < ring.length; i++) {
-      const [lng, lat] = ring[i];
-      const x = lng + 180;
-      const y = 90 - lat;
-      if (i === 0) path.moveTo(x, y);
-      else path.lineTo(x, y);
-    }
-    path.closePath();
-  };
-
-  for (const feat of COUNTRIES_GEO.features) {
-    const geom = feat.geometry;
-    if (!geom) continue;
-    if (geom.type === 'Polygon') {
-      for (const ring of geom.coordinates) traceRing(ring);
-    } else if (geom.type === 'MultiPolygon') {
-      for (const poly of geom.coordinates) {
-        for (const ring of poly) traceRing(ring);
-      }
-    }
-  }
-  return path;
+  const eqProj = geoEquirectangular()
+    .scale(180 / Math.PI)
+    .translate([180, 90]);
+  const svgPath = geoPath(eqProj)(COUNTRIES_GEO);
+  return new Path2D(svgPath ?? '');
 }
 
 const NORMALIZED_WORLD_PATH =
