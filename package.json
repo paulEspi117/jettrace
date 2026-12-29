@@ -26,6 +26,7 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
+    "@vercel/analytics": "^2.0.1",
     "d3-geo": "^3.1.2",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.96.0",
