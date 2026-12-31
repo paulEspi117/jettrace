@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   AppBar,
   Box,
   Button,
@@ -8,6 +9,7 @@ import {
   FormControlLabel,
   IconButton,
   Paper,
+  Snackbar,
   Stack,
   Switch,
   ThemeProvider,
@@ -22,9 +24,10 @@ import MenuBookIcon from '@mui/icons-material/MenuBook';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import ShareIcon from '@mui/icons-material/Share';
 import { createJetTraceTheme, type ThemeMode } from './theme';
 import { CELEBRITIES } from './data/celebrities';
-import { getAdsbSummary } from './data/adsbAnnualStats';
+import { getAdsbCo2, getAdsbSummary } from './data/adsbAnnualStats';
 import {
   buildFlightsMap,
   loadCustomCelebrities,
@@ -34,6 +37,12 @@ import {
   loadImportedFlightsMap,
   saveImportedFlightsMap,
 } from './utils/importFlights';
+import { CARBON_BENCHMARKS, getFlightCo2 } from './utils/carbon';
+import {
+  buildShareMessage,
+  buildShareUrl,
+  parseInitialUrlState,
+} from './utils/share';
 import type { Celebrity, CelebrityCategory, DataMode, RawFlight, YearFilter } from './types';
 import { SelectorBar } from './components/SelectorBar';
 import { FlightMap } from './components/FlightMap';
@@ -52,17 +61,26 @@ export function App() {
   const [importedFlightsMap, setImportedFlightsMap] = useState<Record<string, RawFlight[]>>(() =>
     loadImportedFlightsMap()
   );
-  const [selectedCelebrityId, setSelectedCelebrityId] = useState<string>('taylor-swift');
-  const [yearFilter, setYearFilter] = useState<YearFilter>(2024);
+  const initialUrlState = useMemo(() => {
+    const ids = [...customCelebrities, ...CELEBRITIES].map((c) => c.id);
+    return parseInitialUrlState(ids);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [selectedCelebrityId, setSelectedCelebrityId] = useState<string>(
+    initialUrlState.celebrityId
+  );
+  const [yearFilter, setYearFilter] = useState<YearFilter>(initialUrlState.yearFilter);
   const [categoryFilter, setCategoryFilter] = useState<CelebrityCategory | 'Toutes'>('Toutes');
-  const [includeNonCo2, setIncludeNonCo2] = useState<boolean>(true);
-  const [dataMode, setDataMode] = useState<DataMode>('adsb');
+  const [includeNonCo2, setIncludeNonCo2] = useState<boolean>(initialUrlState.includeNonCo2);
+  const [dataMode, setDataMode] = useState<DataMode>(initialUrlState.dataMode);
   const [selectedFlightId, setSelectedFlightId] = useState<string | null>(null);
   const [animationKey, setAnimationKey] = useState<number>(1);
   const [showMethodology, setShowMethodology] = useState<boolean>(false);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [showImportModal, setShowImportModal] = useState<boolean>(false);
   const [editingCelebrity, setEditingCelebrity] = useState<Celebrity | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const mapSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -104,6 +122,61 @@ export function App() {
   );
 
   const hasImportedFlights = importedCelebrityIds.has(celebrity.id);
+
+  // Sync shareable URL (?star=...&year=...) and dynamic SEO <title>
+  useEffect(() => {
+    const periodLabel = yearFilter === 'all' ? '2022–2026' : String(yearFilter);
+    document.title = `${celebrity.name} (${periodLabel}) — Vols en jet privé & bilan carbone | JetTrace`;
+
+    if (typeof window !== 'undefined' && !celebrity.isCustom) {
+      const nextUrl = buildShareUrl(celebrity.id, yearFilter, includeNonCo2, dataMode);
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [celebrity.id, celebrity.name, celebrity.isCustom, yearFilter, includeNonCo2, dataMode]);
+
+  const handleShare = async () => {
+    const shareUrl = celebrity.isCustom
+      ? window.location.origin + window.location.pathname
+      : buildShareUrl(celebrity.id, yearFilter, includeNonCo2, dataMode);
+
+    const useAdsb = dataMode === 'adsb' && !celebrity.isCustom && !hasImportedFlights && activeAdsbSummary;
+    const totalFlightsCount = useAdsb ? activeAdsbSummary.flights : flights.length;
+    const totalCo2 = useAdsb
+      ? getAdsbCo2(activeAdsbSummary, includeNonCo2)
+      : flights.reduce((sum, f) => sum + getFlightCo2(f, includeNonCo2), 0);
+    const frenchTotalYears = totalCo2 / CARBON_BENCHMARKS.frenchAverageTonnesPerYear;
+
+    const shareText = buildShareMessage({
+      celebrity,
+      yearFilter,
+      frenchTotalYears,
+      totalCo2,
+      totalFlightsCount,
+      includeNonCo2,
+    });
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: `JetTrace — ${celebrity.name} (${yearFilter === 'all' ? '2022–2026' : yearFilter})`,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+      setToastMessage(
+        `Lien & résumé copiés pour ${celebrity.name} (${yearFilter === 'all' ? '2022–2026' : yearFilter})`
+      );
+    } catch {
+      setToastMessage(`Lien prêt : ${shareUrl}`);
+    }
+  };
 
   const handleSelectCelebrity = (id: string) => {
     setSelectedCelebrityId(id);
@@ -375,6 +448,23 @@ export function App() {
                   Méthodologie
                 </Button>
 
+                <Tooltip title="Partager ce bilan (lien direct)">
+                  <IconButton
+                    size="small"
+                    color="primary"
+                    aria-label="Partager ce bilan"
+                    onClick={handleShare}
+                    sx={{
+                      display: { xs: 'none', sm: 'inline-flex' },
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <ShareIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+
                 <Tooltip
                   title={
                     themeMode === 'light'
@@ -461,6 +551,10 @@ export function App() {
               yearFilter={yearFilter}
               includeNonCo2={includeNonCo2}
               onSelectCelebrity={handleSelectCelebrity}
+              onShare={handleShare}
+              onCardDownloaded={() =>
+                setToastMessage(`Image PNG téléchargée pour ${celebrity.name} — prête à partager !`)
+              }
             />
 
             {/* 5. Sortable & Filterable Flight Log Table */}
@@ -532,6 +626,22 @@ export function App() {
           onClose={() => setShowImportModal(false)}
           onImportFlights={handleImportFlights}
         />
+
+        <Snackbar
+          open={Boolean(toastMessage)}
+          autoHideDuration={3500}
+          onClose={() => setToastMessage(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        >
+          <Alert
+            severity="success"
+            variant="filled"
+            onClose={() => setToastMessage(null)}
+            sx={{ borderRadius: 2.5 }}
+          >
+            {toastMessage}
+          </Alert>
+        </Snackbar>
       </Box>
     </ThemeProvider>
   );

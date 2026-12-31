@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import {
   Box,
+  Button,
   Chip,
   Divider,
   LinearProgress,
@@ -8,6 +9,8 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import ShareIcon from '@mui/icons-material/Share';
+import ImageIcon from '@mui/icons-material/Image';
 import LocalFireDepartmentIcon from '@mui/icons-material/LocalFireDepartment';
 import PublicIcon from '@mui/icons-material/Public';
 import LocalGasStationIcon from '@mui/icons-material/LocalGasStation';
@@ -27,6 +30,7 @@ import {
   formatNumberFR,
   getFlightCo2,
 } from '../utils/carbon';
+import { downloadCarbonShareCard } from '../utils/share';
 
 interface CarbonComparisonProps {
   celebrities: Celebrity[];
@@ -38,6 +42,8 @@ interface CarbonComparisonProps {
   yearFilter: YearFilter;
   includeNonCo2: boolean;
   onSelectCelebrity: (id: string) => void;
+  onShare: () => void;
+  onCardDownloaded: () => void;
 }
 
 export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
@@ -50,6 +56,8 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
   yearFilter,
   includeNonCo2,
   onSelectCelebrity,
+  onShare,
+  onCardDownloaded,
 }) => {
   const isImported = importedCelebrityIds.has(celebrity.id);
   const activeAdsb =
@@ -187,29 +195,67 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
               </Typography>
             </Box>
 
-            <Paper
-              variant="outlined"
-              sx={{
-                p: 2,
-                borderRadius: 2.5,
-                bgcolor: 'background.paper',
-                borderColor: 'divider',
-              }}
-            >
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                Durée suffisante pour émettre l’empreinte annuelle complète d’un Français :
-              </Typography>
-              <Typography
-                variant="h5"
-                color="warning.main"
-                className="font-mono-num"
-                sx={{ mt: 0.5 }}
+            <Stack spacing={1.5}>
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 2,
+                  borderRadius: 2.5,
+                  bgcolor: 'background.paper',
+                  borderColor: 'divider',
+                }}
               >
-                {stats.daysToEqualOneFrenchYear < 1
-                  ? `${Math.max(1, Math.round(stats.daysToEqualOneFrenchYear * 24))} heures`
-                  : `${formatNumberFR(stats.daysToEqualOneFrenchYear, 1)} jours`}
-              </Typography>
-            </Paper>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Durée suffisante pour émettre l’empreinte annuelle complète d’un Français :
+                </Typography>
+                <Typography
+                  variant="h5"
+                  color="warning.main"
+                  className="font-mono-num"
+                  sx={{ mt: 0.5 }}
+                >
+                  {stats.daysToEqualOneFrenchYear < 1
+                    ? `${Math.max(1, Math.round(stats.daysToEqualOneFrenchYear * 24))} heures`
+                    : `${formatNumberFR(stats.daysToEqualOneFrenchYear, 1)} jours`}
+                </Typography>
+              </Paper>
+
+              {/* Viral Share Actions */}
+              <Stack direction="row" spacing={1} useFlexGap className="no-print" sx={{ flexWrap: 'wrap' }}>
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<ShareIcon aria-hidden="true" />}
+                  onClick={onShare}
+                  sx={{ flex: '1 1 140px' }}
+                >
+                  Partager ce bilan
+                </Button>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<ImageIcon aria-hidden="true" />}
+                  onClick={() => {
+                    downloadCarbonShareCard({
+                      celebrity,
+                      yearFilter,
+                      frenchTotalYears: stats.frenchTotalYears,
+                      frenchRatio: stats.frenchRatio,
+                      daysToEqualOneFrenchYear: stats.daysToEqualOneFrenchYear,
+                      totalCo2: stats.totalCo2,
+                      totalFlightsCount: stats.totalFlightsCount,
+                      totalDistance: stats.totalDistance,
+                      includeNonCo2,
+                      isAdsb: Boolean(activeAdsb),
+                    });
+                    onCardDownloaded();
+                  }}
+                  sx={{ flex: '1 1 140px' }}
+                >
+                  Carte PNG réseaux
+                </Button>
+              </Stack>
+            </Stack>
           </Box>
 
           {/* Right Column: Secondary Metrics Strip + Proportional Comparison Bars */}
