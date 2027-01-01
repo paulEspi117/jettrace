@@ -48,6 +48,9 @@ import { SelectorBar } from './components/SelectorBar';
 import { FlightMap } from './components/FlightMap';
 import { TransparencyBanner } from './components/TransparencyBanner';
 import { CarbonComparison } from './components/CarbonComparison';
+import { PersonalCarbonSimulator } from './components/PersonalCarbonSimulator';
+import { DuelArena } from './components/DuelArena';
+import { UltraShortHallOfShame } from './components/UltraShortHallOfShame';
 import { FlightsTable } from './components/FlightsTable';
 import { MethodologyModal } from './components/MethodologyModal';
 import { AddCelebrityModal } from './components/AddCelebrityModal';
@@ -69,6 +72,10 @@ export function App() {
 
   const [selectedCelebrityId, setSelectedCelebrityId] = useState<string>(
     initialUrlState.celebrityId
+  );
+  const [duelOpponentId, setDuelOpponentId] = useState<string>(
+    initialUrlState.vsCelebrityId ??
+      (initialUrlState.celebrityId === 'bernard-arnault' ? 'taylor-swift' : 'bernard-arnault')
   );
   const [yearFilter, setYearFilter] = useState<YearFilter>(initialUrlState.yearFilter);
   const [categoryFilter, setCategoryFilter] = useState<CelebrityCategory | 'Toutes'>('Toutes');
@@ -179,6 +186,9 @@ export function App() {
   };
 
   const handleSelectCelebrity = (id: string) => {
+    if (id === duelOpponentId && id !== selectedCelebrityId) {
+      setDuelOpponentId(selectedCelebrityId);
+    }
     setSelectedCelebrityId(id);
     setSelectedFlightId(null);
     setAnimationKey((k) => k + 1);
@@ -308,6 +318,17 @@ export function App() {
 
   const handleScrollToMap = () => {
     mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const handleInspectUltraShortFlight = (celebId: string, flightId: string) => {
+    if (celebId !== selectedCelebrityId) {
+      setSelectedCelebrityId(celebId);
+      setAnimationKey((k) => k + 1);
+    }
+    setSelectedFlightId(flightId);
+    setTimeout(() => {
+      mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
   };
 
   return (
@@ -557,7 +578,45 @@ export function App() {
               }
             />
 
-            {/* 5. Sortable & Filterable Flight Log Table */}
+            {/* 5. Interactive Personal Carbon Simulator ("Et comparé à MON bilan ?") */}
+            <PersonalCarbonSimulator
+              celebrity={celebrity}
+              flights={flights}
+              hasImportedFlights={hasImportedFlights}
+              dataMode={dataMode}
+              yearFilter={yearFilter}
+              includeNonCo2={includeNonCo2}
+            />
+
+            {/* 6. Viral Head-to-Head Duel Arena (Star A vs Star B + PNG Duel Export) */}
+            <DuelArena
+              celebrities={allCelebrities}
+              flightsByCelebrity={flightsByCelebrity}
+              importedCelebrityIds={importedCelebrityIds}
+              dataMode={dataMode}
+              yearFilter={yearFilter}
+              includeNonCo2={includeNonCo2}
+              starAId={celebrity.id}
+              starBId={duelOpponentId}
+              onChangeStarA={handleSelectCelebrity}
+              onChangeStarB={setDuelOpponentId}
+              onSelectForMap={(id) => {
+                handleSelectCelebrity(id);
+                handleScrollToMap();
+              }}
+              onToast={setToastMessage}
+            />
+
+            {/* 7. Worst Ultra-Short Private Jet Flights (< 500 km) across all stars */}
+            <UltraShortHallOfShame
+              celebrities={allCelebrities}
+              flightsByCelebrity={flightsByCelebrity}
+              yearFilter={yearFilter}
+              includeNonCo2={includeNonCo2}
+              onInspectFlight={handleInspectUltraShortFlight}
+            />
+
+            {/* 8. Sortable & Filterable Flight Log Table */}
             <FlightsTable
               celebrity={celebrity}
               flights={flights}

@@ -5,6 +5,7 @@ const VALID_YEARS = new Set(['2022', '2023', '2024', '2025', '2026', 'all']);
 
 export interface UrlInitialState {
   celebrityId: string;
+  vsCelebrityId: string | null;
   yearFilter: YearFilter;
   includeNonCo2: boolean;
   dataMode: DataMode;
@@ -13,6 +14,7 @@ export interface UrlInitialState {
 export function parseInitialUrlState(validCelebrityIds: string[]): UrlInitialState {
   const defaults: UrlInitialState = {
     celebrityId: 'taylor-swift',
+    vsCelebrityId: null,
     yearFilter: 2024,
     includeNonCo2: true,
     dataMode: 'adsb',
@@ -23,6 +25,7 @@ export function parseInitialUrlState(validCelebrityIds: string[]): UrlInitialSta
   try {
     const params = new URLSearchParams(window.location.search);
     const star = params.get('star');
+    const vs = params.get('vs');
     const year = params.get('year');
     const nonco2 = params.get('nonco2');
     const mode = params.get('mode');
@@ -30,6 +33,7 @@ export function parseInitialUrlState(validCelebrityIds: string[]): UrlInitialSta
     return {
       celebrityId:
         star && validCelebrityIds.includes(star) ? star : defaults.celebrityId,
+      vsCelebrityId: vs && validCelebrityIds.includes(vs) ? vs : null,
       yearFilter:
         year && VALID_YEARS.has(year)
           ? year === 'all'
@@ -48,7 +52,8 @@ export function buildShareUrl(
   celebrityId: string,
   yearFilter: YearFilter,
   includeNonCo2: boolean,
-  dataMode: DataMode
+  dataMode: DataMode,
+  vsCelebrityId?: string | null
 ): string {
   const base =
     typeof window !== 'undefined'
@@ -57,10 +62,31 @@ export function buildShareUrl(
 
   const params = new URLSearchParams();
   params.set('star', celebrityId);
+  if (vsCelebrityId && vsCelebrityId !== celebrityId) {
+    params.set('vs', vsCelebrityId);
+  }
   params.set('year', String(yearFilter));
   if (!includeNonCo2) params.set('nonco2', '0');
   if (dataMode === 'mapped') params.set('mode', 'mapped');
   return `${base}?${params.toString()}`;
+}
+
+export function buildDuelShareMessage(params: {
+  starAName: string;
+  starBName: string;
+  co2A: number;
+  co2B: number;
+  frenchYearsA: number;
+  frenchYearsB: number;
+  yearFilter: YearFilter;
+  includeNonCo2: boolean;
+}): string {
+  const { starAName, starBName, co2A, co2B, frenchYearsA, frenchYearsB, yearFilter, includeNonCo2 } =
+    params;
+  const period = yearFilter === 'all' ? '2022–2026' : String(yearFilter);
+  const unit = includeNonCo2 ? 't CO₂éq' : 't CO₂';
+
+  return `Duel jets privés (${period}) : ${starAName} (${formatNumberFR(co2A, 0)} ${unit} = ${formatNumberFR(frenchYearsA, 1)} ans d'un Français) vs ${starBName} (${formatNumberFR(co2B, 0)} ${unit} = ${formatNumberFR(frenchYearsB, 1)} ans). Voir le duel animé sur JetTrace :`;
 }
 
 export function buildShareMessage(params: {
@@ -307,6 +333,159 @@ export function downloadCarbonShareCard(params: {
 
   const link = document.createElement('a');
   link.download = `jettrace-${celebrity.id}-${yearFilter}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+/**
+ * Generate and download a 1200x630 PNG VS Duel graphic ready for TikTok, X, Instagram, or Reddit.
+ */
+export function downloadDuelShareCard(params: {
+  starA: Celebrity;
+  starB: Celebrity;
+  co2A: number;
+  co2B: number;
+  flightsA: number;
+  flightsB: number;
+  frenchYearsA: number;
+  frenchYearsB: number;
+  yearFilter: YearFilter;
+  includeNonCo2: boolean;
+}) {
+  const {
+    starA,
+    starB,
+    co2A,
+    co2B,
+    flightsA,
+    flightsB,
+    frenchYearsA,
+    frenchYearsB,
+    yearFilter,
+    includeNonCo2,
+  } = params;
+
+  const width = 1200;
+  const height = 630;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#0B111B');
+  bg.addColorStop(1, '#101B2D');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Header brand + Duel badge
+  ctx.fillStyle = '#7CC4FA';
+  drawRoundedRect(ctx, 52, 42, 40, 40, 10);
+  ctx.fill();
+  ctx.fillStyle = '#08121E';
+  ctx.font = '800 20px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('JT', 72, 69);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#F1F5F9';
+  ctx.font = '800 26px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillText('JetTrace · Duel Jets Privés', 106, 71);
+
+  const periodText = yearFilter === 'all' ? '2022–2026' : `Bilan ${yearFilter}`;
+  drawRoundedRect(ctx, width - 242, 42, 190, 40, 20);
+  ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251, 146, 60, 0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#FDBA74';
+  ctx.font = '700 18px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(periodText, width - 147, 68);
+
+  const unit = includeNonCo2 ? 't CO₂éq' : 't CO₂';
+  const cards = [
+    {
+      x: 52,
+      star: starA,
+      co2: co2A,
+      flights: flightsA,
+      frenchYears: frenchYearsA,
+      winner: co2A >= co2B,
+    },
+    {
+      x: 632,
+      star: starB,
+      co2: co2B,
+      flights: flightsB,
+      frenchYears: frenchYearsB,
+      winner: co2B > co2A,
+    },
+  ];
+
+  cards.forEach((c) => {
+    drawRoundedRect(ctx, c.x, 120, 516, 392, 22);
+    ctx.fillStyle = 'rgba(19, 28, 43, 0.94)';
+    ctx.fill();
+    ctx.strokeStyle = c.winner ? '#FB923C' : 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = c.winner ? 2.5 : 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 38px "Plus Jakarta Sans", Inter, sans-serif';
+    ctx.fillText(c.star.name.slice(0, 22), c.x + 30, 182);
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '500 19px Inter, sans-serif';
+    ctx.fillText(c.star.aircraft.model, c.x + 30, 214);
+
+    ctx.fillStyle = '#FB923C';
+    ctx.font = '800 62px "JetBrains Mono", monospace';
+    ctx.fillText(`${formatNumberFR(c.co2, 0)} t`, c.x + 30, 310);
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '600 18px Inter, sans-serif';
+    ctx.fillText(`Émissions totales (${unit})`, c.x + 30, 340);
+
+    ctx.fillStyle = '#F87171';
+    ctx.font = '700 34px "JetBrains Mono", monospace';
+    ctx.fillText(`${formatNumberFR(c.frenchYears, 1)} ans`, c.x + 30, 412);
+
+    ctx.fillStyle = '#CBD5E1';
+    ctx.font = '500 18px Inter, sans-serif';
+    ctx.fillText("d'un Français moyen (8,3 t/an)", c.x + 30, 442);
+
+    ctx.fillStyle = '#7CC4FA';
+    ctx.font = '700 20px "JetBrains Mono", monospace';
+    ctx.fillText(`~${formatNumberFR(c.flights)} vols recensés`, c.x + 30, 486);
+  });
+
+  // Center VS badge
+  ctx.beginPath();
+  ctx.arc(width / 2, 316, 36, 0, Math.PI * 2);
+  ctx.fillStyle = '#FB923C';
+  ctx.fill();
+  ctx.fillStyle = '#08121E';
+  ctx.font = '800 26px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('VS', width / 2, 325);
+
+  // Footer
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = '500 18px Inter, sans-serif';
+  ctx.fillText('Comparez toutes les stars sur la carte mondiale animée', 52, 578);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#7CC4FA';
+  ctx.font = '700 22px "JetBrains Mono", monospace';
+  ctx.fillText('jettrace.vercel.app', width - 52, 578);
+
+  const link = document.createElement('a');
+  link.download = `jettrace-duel-${starA.id}-vs-${starB.id}-${yearFilter}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
