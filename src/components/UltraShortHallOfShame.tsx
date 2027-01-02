@@ -77,7 +77,8 @@ export const UltraShortHallOfShame: React.FC<UltraShortHallOfShameProps> = ({
   if (ultraShortFlights.length === 0) return null;
 
   const totalShortCo2 = ultraShortFlights.reduce((sum, item) => sum + item.co2, 0);
-  const visibleItems = expanded ? ultraShortFlights : ultraShortFlights.slice(0, 6);
+  const topList = ultraShortFlights.slice(0, 24);
+  const visibleItems = expanded ? topList : topList.slice(0, 6);
   const periodLabel = yearFilter === 'all' ? '2022–2026' : `en ${yearFilter}`;
 
   return (
@@ -270,12 +271,12 @@ export const UltraShortHallOfShame: React.FC<UltraShortHallOfShameProps> = ({
         })}
       </Box>
 
-      {ultraShortFlights.length > 6 && (
+      {topList.length > 6 && (
         <Box sx={{ mt: 2, textAlign: 'center' }}>
           <Button size="small" variant="outlined" onClick={() => setExpanded((v) => !v)}>
             {expanded
               ? 'Afficher moins'
-              : `Voir tous les vols ultra-courts (${ultraShortFlights.length})`}
+              : `Voir le Top ${topList.length} des vols ultra-courts`}
           </Button>
         </Box>
       )}

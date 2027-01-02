@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Box,
   Button,
@@ -59,6 +59,8 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
   onShare,
   onCardDownloaded,
 }) => {
+  const [showAllLeaderboard, setShowAllLeaderboard] = useState(false);
+
   const isImported = importedCelebrityIds.has(celebrity.id);
   const activeAdsb =
     dataMode === 'adsb' && !celebrity.isCustom && !isImported
@@ -522,7 +524,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
             gap: 1,
           }}
         >
-          {leaderboard.rows.map((item, idx) => {
+          {(showAllLeaderboard ? leaderboard.rows : leaderboard.rows.slice(0, 14)).map((item, idx) => {
             const isCurrent = item.celebrity.id === celebrity.id;
             const widthPct = Math.max(4, (item.co2 / leaderboard.maxCo2) * 100);
             return (
@@ -556,7 +558,7 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
                       variant="caption"
                       color="text.secondary"
                       className="font-mono-num"
-                      sx={{ width: 24, fontWeight: 600 }}
+                      sx={{ width: 28, fontWeight: 600 }}
                     >
                       #{idx + 1}
                     </Typography>
@@ -606,6 +608,20 @@ export const CarbonComparison: React.FC<CarbonComparisonProps> = ({
             );
           })}
         </Box>
+
+        {leaderboard.rows.length > 14 && (
+          <Box sx={{ mt: 2, textAlign: 'center' }}>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => setShowAllLeaderboard((v) => !v)}
+            >
+              {showAllLeaderboard
+                ? 'Réduire au Top 14'
+                : `Voir tout le classement (${leaderboard.rows.length} personnalités)`}
+            </Button>
+          </Box>
+        )}
       </Paper>
     </Stack>
   );

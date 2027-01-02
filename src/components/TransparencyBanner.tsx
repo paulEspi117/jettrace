@@ -85,9 +85,9 @@ export const TransparencyBanner: React.FC<TransparencyBannerProps> = ({
               <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                   <Box component="span" className="font-mono-num" sx={{ color: 'primary.main' }}>
-                    {mappedFlightsCount}
+                    {formatNumberFR(mappedFlightsCount)}
                   </Box>{' '}
-                  trajets majeurs animés sur la carte · Total ADS-B recensé {periodLabel} :{' '}
+                  vols animés sur la carte · Total ADS-B recensé {periodLabel} :{' '}
                   <Box component="span" className="font-mono-num" sx={{ color: 'warning.main' }}>
                     ~{formatNumberFR(adsbSummary.flights)} vols
                   </Box>
@@ -105,9 +105,9 @@ export const TransparencyBanner: React.FC<TransparencyBannerProps> = ({
                 />
               </Stack>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.4 }}>
-                Source : <strong>{adsbSummary.source}</strong>. La carte anime un échantillon des
-                grands trajets documentés (les logs ADS-B complets étant payants ou masqués via FAA
-                LADD/PIA, et certains appareils étant parfois prêtés à des tiers).{' '}
+                Source : <strong>{adsbSummary.source}</strong>. L’animation associe les grands
+                trajets documentés et un maillage de liaisons cohérentes calé sur le volume annuel
+                ADS-B réel (les logs complets étant partiellement masqués via FAA LADD/PIA).{' '}
                 {adsbSummary.note && <span>{adsbSummary.note} </span>}
                 <Button
                   size="small"

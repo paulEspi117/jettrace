@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Button,
@@ -64,6 +64,11 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
   const [distanceFilter, setDistanceFilter] = useState<DistanceFilter>('all');
   const [sortKey, setSortKey] = useState<SortKey>('date');
   const [sortAsc, setSortAsc] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(30);
+
+  useEffect(() => {
+    setVisibleLimit(30);
+  }, [celebrity.id, yearFilter, distanceFilter, query]);
 
   const counts = useMemo(() => {
     return {
@@ -98,6 +103,11 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
       return sortAsc ? cmp : -cmp;
     });
   }, [flights, query, distanceFilter, sortKey, sortAsc, includeNonCo2]);
+
+  const visibleFlights = useMemo(
+    () => filteredAndSorted.slice(0, visibleLimit),
+    [filteredAndSorted, visibleLimit]
+  );
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -297,7 +307,7 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
           </Box>
         ) : (
           <Stack divider={<Divider />}>
-            {filteredAndSorted.map((flight) => {
+            {visibleFlights.map((flight) => {
               const co2 = getFlightCo2(flight, includeNonCo2);
               const isSelected = flight.id === selectedFlightId;
               return (
@@ -486,7 +496,7 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
                 </TableCell>
               </TableRow>
             ) : (
-              filteredAndSorted.map((flight) => {
+              visibleFlights.map((flight) => {
                 const co2 = getFlightCo2(flight, includeNonCo2);
                 const isSelected = flight.id === selectedFlightId;
                 return (
@@ -598,6 +608,35 @@ export const FlightsTable: React.FC<FlightsTableProps> = ({
           </TableBody>
         </Table>
       </TableContainer>
+
+      {filteredAndSorted.length > visibleLimit && (
+        <Box
+          sx={{
+            p: 2,
+            borderTop: '1px solid',
+            borderColor: 'divider',
+            display: 'flex',
+            justifyContent: 'center',
+            gap: 1.25,
+            flexWrap: 'wrap',
+          }}
+        >
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => setVisibleLimit((n) => n + 50)}
+          >
+            Afficher 50 vols de plus ({filteredAndSorted.length - visibleLimit} restants)
+          </Button>
+          <Button
+            size="small"
+            variant="text"
+            onClick={() => setVisibleLimit(filteredAndSorted.length)}
+          >
+            Tout afficher ({filteredAndSorted.length})
+          </Button>
+        </Box>
+      )}
     </Paper>
   );
 };

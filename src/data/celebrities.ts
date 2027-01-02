@@ -1,7 +1,15 @@
 import type { Celebrity, Flight } from '../types';
 import { computeFlightMetrics } from '../utils/carbon';
+import {
+  EXPANDED_ROSTER_BLUEPRINTS,
+  FLAGSHIP_EXPANSION_CONFIGS,
+} from './expandedRoster';
+import {
+  buildCelebrityFromBlueprint,
+  expandRawFlights,
+} from './flightExpansion';
 
-export const CELEBRITIES: Celebrity[] = [
+const FLAGSHIP_CELEBRITIES: Celebrity[] = [
   {
     id: 'taylor-swift',
     name: 'Taylor Swift',
@@ -694,7 +702,7 @@ export const CELEBRITIES: Celebrity[] = [
   {
     id: 'bernard-arnault',
     name: 'Bernard Arnault',
-    category: 'Tech & Business',
+    category: 'Fortunes Françaises',
     nationality: 'France',
     initials: 'BA',
     accentColor: '#a78bfa',
@@ -1068,6 +1076,30 @@ export const CELEBRITIES: Celebrity[] = [
       { date: '2026-10-29', from: 'RUH', to: 'LAS', note: 'Retour Riyad → Las Vegas' },
     ],
   },
+];
+
+// Enrichit les 13 stars historiques avec un maillage annuel complet (2022–2026) + ajoute 115 stars mondiales & fortunes françaises
+const EXPANDED_FLAGSHIPS: Celebrity[] = FLAGSHIP_CELEBRITIES.map((celeb) => {
+  const cfg = FLAGSHIP_EXPANSION_CONFIGS[celeb.id];
+  if (!cfg) return celeb;
+  return {
+    ...celeb,
+    rawFlights: expandRawFlights(
+      celeb.id,
+      celeb.category,
+      celeb.rawFlights,
+      cfg.homeHubs,
+      cfg.workHubs,
+      cfg.leisureHubs,
+      cfg.annualFlights,
+      cfg.shortHops
+    ),
+  };
+});
+
+export const CELEBRITIES: Celebrity[] = [
+  ...EXPANDED_FLAGSHIPS,
+  ...EXPANDED_ROSTER_BLUEPRINTS.map(buildCelebrityFromBlueprint),
 ];
 
 // Pré-calcule tous les vols enrichis par star

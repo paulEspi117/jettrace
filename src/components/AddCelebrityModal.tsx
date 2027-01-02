@@ -47,9 +47,11 @@ interface AddCelebrityModalProps {
 }
 
 const CATEGORIES: CelebrityCategory[] = [
+  'Fortunes Françaises',
   'Musique',
   'Tech & Business',
   'Sport',
+  'Cinéma',
   'Médias & Mode',
 ];
 

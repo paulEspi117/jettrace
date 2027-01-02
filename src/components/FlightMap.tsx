@@ -71,7 +71,7 @@ interface HoverInfo {
   flight?: Flight;
 }
 
-const SPEEDS = [1, 2, 4, 8];
+const SPEEDS = [1, 2, 4, 8, 16];
 
 // Parse Natural Earth countries TopoJSON once at module load
 const WORLD_TOPOLOGY = worldAtlas as unknown as Topology<{
@@ -260,9 +260,10 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     selectedFlightIdRef.current = selectedFlightId;
   }, [selectedFlightId]);
 
-  // Precompute great-circle segments for every flight
+  // Precompute great-circle segments with adaptive detail for silky 60fps even with 500+ flights
   const flightArcs = useMemo(() => {
-    return flights.map((f) => getGreatCircleSegments(f.from, f.to, 56, 1));
+    const steps = flights.length > 260 ? 16 : flights.length > 90 ? 26 : 48;
+    return flights.map((f) => getGreatCircleSegments(f.from, f.to, steps, 1));
   }, [flights]);
 
   // Compute smart initial view centered on active flights
@@ -501,7 +502,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
           ctx.restore();
         }
 
-          // 2. Completed flight arcs inside this tile
+          // 2. Completed flight arcs inside this tile (adaptive line weight & alpha for high-volume 100-600+ leg webs)
+          const highDensity = flights.length > 90;
+          const ultraDensity = flights.length > 250;
           for (let i = 0; i < completedCount && i < flights.length; i++) {
             const f = flights[i];
             const segments = flightArcs[i];
@@ -522,20 +525,22 @@ export const FlightMap: React.FC<FlightMapProps> = ({
                 else ctx.lineTo(px, py);
               }
 
-              // Glow stroke
-              ctx.save();
-              ctx.strokeStyle = color;
-              ctx.lineWidth = isSelected ? 6 : 4;
-              ctx.globalAlpha = isSelected ? 0.32 : 0.16;
-              ctx.setLineDash([]);
-              ctx.stroke();
-              ctx.restore();
+              // Glow stroke (skip heavy double-pass on non-selected arcs when 250+ legs for locked 60fps)
+              if (isSelected || !ultraDensity) {
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = isSelected ? 6 : highDensity ? 2.8 : 4;
+                ctx.globalAlpha = isSelected ? 0.34 : highDensity ? 0.08 : 0.16;
+                ctx.setLineDash([]);
+                ctx.stroke();
+                ctx.restore();
+              }
 
               // Core crisp arc
               ctx.save();
               ctx.strokeStyle = isSelected ? '#ff9800' : color;
-              ctx.lineWidth = isSelected ? 3.2 : 1.9;
-              ctx.globalAlpha = isSelected ? 1 : 0.85;
+              ctx.lineWidth = isSelected ? 3.2 : ultraDensity ? 1.0 : highDensity ? 1.35 : 1.9;
+              ctx.globalAlpha = isSelected ? 1 : ultraDensity ? 0.34 : highDensity ? 0.55 : 0.85;
               if (f.isUltraShort && !isSelected) ctx.setLineDash([5, 5]);
               ctx.stroke();
               ctx.restore();
@@ -814,9 +819,19 @@ export const FlightMap: React.FC<FlightMapProps> = ({
         const currentIdx = Math.max(0, Math.min(flights.length - 1, Math.floor(clampedProg)));
         const activeFlight = flights[currentIdx];
         if (activeFlight) {
-          const multiYearFactor = yearFilter === 'all' ? 0.58 : 1;
+          // Adaptive pace so 90-150 flights finish in ~22-30s at 2x, and 450+ flights in ~35-45s at 2x
+          const densityScale =
+            flights.length > 260
+              ? 0.13
+              : flights.length > 110
+              ? 0.24
+              : flights.length > 45
+              ? 0.38
+              : yearFilter === 'all'
+              ? 0.58
+              : 1;
           const legDurationSec =
-            (0.95 + Math.min(1.4, activeFlight.distanceKm / 9000)) * multiYearFactor;
+            (0.95 + Math.min(1.4, activeFlight.distanceKm / 9000)) * densityScale;
           const deltaProgress = (dt * speedRef.current) / legDurationSec;
 
           progressRef.current = Math.max(

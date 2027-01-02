@@ -57,9 +57,10 @@ interface DuelMetrics {
 
 const PRESET_DUELS: { label: string; a: string; b: string }[] = [
   { label: 'Taylor Swift vs Bernard Arnault', a: 'taylor-swift', b: 'bernard-arnault' },
-  { label: 'Messi vs Ronaldo', a: 'lionel-messi', b: 'cristiano-ronaldo' },
-  { label: 'Elon Musk vs Jeff Bezos', a: 'elon-musk', b: 'jeff-bezos' },
-  { label: 'Drake vs Kylie Jenner', a: 'drake', b: 'kylie-jenner' },
+  { label: 'Bernard Arnault vs Vincent Bolloré', a: 'bernard-arnault', b: 'vincent-bollore' },
+  { label: 'Kylian Mbappé vs Lionel Messi', a: 'kylian-mbappe', b: 'lionel-messi' },
+  { label: 'Elon Musk vs Mark Zuckerberg', a: 'elon-musk', b: 'mark-zuckerberg' },
+  { label: 'Max Verstappen vs Lewis Hamilton', a: 'max-verstappen', b: 'lewis-hamilton' },
 ];
 
 export const DuelArena: React.FC<DuelArenaProps> = ({

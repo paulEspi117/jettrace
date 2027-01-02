@@ -42,9 +42,11 @@ export interface Flight {
 }
 
 export type CelebrityCategory =
+  | 'Fortunes Françaises'
   | 'Musique'
   | 'Tech & Business'
   | 'Sport'
+  | 'Cinéma'
   | 'Médias & Mode';
 
 export interface Celebrity {

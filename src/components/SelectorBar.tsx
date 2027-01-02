@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Avatar,
   Box,
@@ -6,8 +6,10 @@ import {
   Chip,
   Divider,
   IconButton,
+  InputAdornment,
   Paper,
   Stack,
+  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
@@ -18,6 +20,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import SearchIcon from '@mui/icons-material/Search';
+import CloseIcon from '@mui/icons-material/Close';
 import type { Celebrity, CelebrityCategory, DataMode, Flight, YearFilter } from '../types';
 import { YEARS } from '../data/celebrities';
 import { getAdsbCo2, getAdsbSummary } from '../data/adsbAnnualStats';
@@ -42,9 +46,11 @@ interface SelectorBarProps {
 
 const CATEGORIES: (CelebrityCategory | 'Toutes')[] = [
   'Toutes',
+  'Fortunes Françaises',
   'Musique',
-  'Tech & Business',
   'Sport',
+  'Tech & Business',
+  'Cinéma',
   'Médias & Mode',
 ];
 
@@ -65,11 +71,25 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
   onDeleteCelebrity,
 }) => {
   const railRef = useRef<HTMLDivElement | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredCelebrities =
-    categoryFilter === 'Toutes'
-      ? celebrities
-      : celebrities.filter((c) => c.category === categoryFilter);
+  const filteredCelebrities = useMemo(() => {
+    const q = searchQuery
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+    return celebrities.filter((c) => {
+      if (categoryFilter !== 'Toutes' && c.category !== categoryFilter) return false;
+      if (!q) return true;
+      const haystack = `${c.name} ${c.category} ${c.nationality} ${c.aircraft.model} ${c.tagline}`
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      return haystack.includes(q);
+    });
+  }, [celebrities, categoryFilter, searchQuery]);
 
   const scrollRail = (delta: number) => {
     railRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
@@ -186,8 +206,53 @@ export const SelectorBar: React.FC<SelectorBarProps> = ({
 
       <Divider />
 
+      {/* Search bar + live filtered counter for instant access across 128 stars & French fortunes */}
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        sx={{ alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between', mt: 1.25 }}
+      >
+        <TextField
+          size="small"
+          value={searchQuery}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            railRef.current?.scrollTo({ left: 0 });
+          }}
+          placeholder={`Rechercher parmi ${celebrities.length} stars & fortunes françaises (ex. Mbappé, Bolloré, Verstappen…)`}
+          sx={{
+            flex: 1,
+            maxWidth: { sm: 520 },
+            '& .MuiInputBase-root': { fontSize: '0.84rem' },
+          }}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" color="action" />
+                </InputAdornment>
+              ),
+              endAdornment: searchQuery ? (
+                <InputAdornment position="end">
+                  <IconButton
+                    size="small"
+                    aria-label="Effacer la recherche"
+                    onClick={() => setSearchQuery('')}
+                  >
+                    <CloseIcon fontSize="small" />
+                  </IconButton>
+                </InputAdornment>
+              ) : undefined,
+            },
+          }}
+        />
+        <Typography variant="caption" color="text.secondary" className="font-mono-num" sx={{ flexShrink: 0 }}>
+          {filteredCelebrities.length} / {celebrities.length} personnalités affichées
+        </Typography>
+      </Stack>
+
       {/* Compact single-row horizontal scrollable celebrity rail so the Hero Map stays above the fold! */}
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1.5 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1.25 }}>
         <Tooltip title="Défiler à gauche">
           <IconButton
             size="small"
